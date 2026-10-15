@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { strings } from '@/i18n/en';
 
 export default function AppTabs() {
   const scheme = useColorScheme();
@@ -13,7 +14,7 @@ export default function AppTabs() {
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Subscriptions</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{strings.tabs.subscriptions}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf="list.bullet.rectangle"
           src={require('@/assets/images/tabIcons/home.png')}
@@ -22,7 +23,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="analytics">
-        <NativeTabs.Trigger.Label>Analytics</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{strings.tabs.analytics}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf="chart.pie"
           src={require('@/assets/images/tabIcons/explore.png')}

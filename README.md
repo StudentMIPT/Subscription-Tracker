@@ -31,4 +31,7 @@ CI runs the same checks plus an iOS bundle build on every pull request.
 
 - `src/app/` — screens (Expo Router: every file is a route)
 - `src/components/` — shared UI components
-- `src/constants/`, `src/hooks/` — theme and helpers
+- `src/db/` — local SQLite database: schema migrations and queries
+- `src/lib/` — pure logic (dates, money, sorting), unit-tested
+- `src/i18n/en.ts` — every UI string, ready for a translation
+- `src/constants/`, `src/hooks/` — theme, base currency and helpers

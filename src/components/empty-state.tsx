@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,9 +9,10 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 type EmptyStateProps = {
   title: string;
   message: string;
+  children?: ReactNode;
 };
 
-export function EmptyState({ title, message }: EmptyStateProps) {
+export function EmptyState({ title, message, children }: EmptyStateProps) {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -20,6 +22,7 @@ export function EmptyState({ title, message }: EmptyStateProps) {
         <ThemedText themeColor="textSecondary" style={styles.centered}>
           {message}
         </ThemedText>
+        {children}
       </SafeAreaView>
     </ThemedView>
   );
