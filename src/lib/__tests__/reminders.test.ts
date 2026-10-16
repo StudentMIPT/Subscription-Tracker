@@ -1,0 +1,74 @@
+import { MAX_REMINDERS, planReminders, remindersFor } from '@/lib/reminders';
+import type { Subscription } from '@/lib/subscription';
+
+function sub(overrides: Partial<Subscription>): Subscription {
+  return {
+    id: 1,
+    name: 'Netflix',
+    amountMinor: 1299,
+    currency: 'USD',
+    billingCount: 1,
+    billingUnit: 'month',
+    nextChargeDate: '2026-10-20',
+    category: 'Video',
+    paymentMethod: '',
+    status: 'active',
+    notes: '',
+    archived: false,
+    ...overrides,
+  };
+}
+
+const now = new Date(2026, 9, 16, 12, 0); // Oct 16, 2026, noon
+
+describe('remindersFor', () => {
+  it('reminds 3 days before the next few charges at 9:00', () => {
+    const reminders = remindersFor(sub({}), now);
+    expect(reminders.map((r) => r.fireAt)).toEqual([
+      new Date(2026, 9, 17, 9),
+      new Date(2026, 10, 17, 9),
+      new Date(2026, 11, 17, 9),
+    ]);
+    expect(reminders[0]).toMatchObject({ kind: 'charge', chargeDate: new Date(2026, 9, 20) });
+  });
+
+  it('skips a charge whose reminder time has passed', () => {
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-10-18' }), now);
+    expect(reminders[0].chargeDate).toEqual(new Date(2026, 10, 18));
+    expect(reminders).toHaveLength(3);
+  });
+
+  it('reminds once, a day before a trial ends', () => {
+    const reminders = remindersFor(sub({ status: 'trial', nextChargeDate: '2026-10-25' }), now);
+    expect(reminders).toEqual([
+      {
+        subscriptionId: 1,
+        kind: 'trial',
+        fireAt: new Date(2026, 9, 24, 9),
+        chargeDate: new Date(2026, 9, 25),
+      },
+    ]);
+  });
+
+  it('does not remind about a trial ending too soon to warn', () => {
+    expect(remindersFor(sub({ status: 'trial', nextChargeDate: '2026-10-17' }), now)).toEqual([]);
+  });
+
+  it('ignores paused, cancelled and archived subscriptions', () => {
+    expect(remindersFor(sub({ status: 'paused' }), now)).toEqual([]);
+    expect(remindersFor(sub({ status: 'cancelled' }), now)).toEqual([]);
+    expect(remindersFor(sub({ archived: true }), now)).toEqual([]);
+  });
+});
+
+describe('planReminders', () => {
+  it('sorts by time and stays under the iOS limit', () => {
+    const subs = Array.from({ length: 30 }, (_, i) =>
+      sub({ id: i + 1, nextChargeDate: `2026-11-${String(i + 1).padStart(2, '0')}` }),
+    );
+    const plan = planReminders(subs, now);
+    expect(plan).toHaveLength(MAX_REMINDERS);
+    const times = plan.map((r) => r.fireAt.getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+});

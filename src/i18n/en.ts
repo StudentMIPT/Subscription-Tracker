@@ -60,7 +60,25 @@ export const strings = {
   },
   analytics: {
     title: 'Analytics',
-    message: 'Your spending by month and category will appear here.',
+    emptyMessage: 'Add an active subscription to see where your money goes.',
+    perMonth: 'per month',
+    perYear: (amount: string) => `${amount} per year`,
+    byCategory: 'By category',
+    nextMonths: 'Charges in the next 6 months',
+    mostExpensive: 'Most expensive',
+    monthlyEquivalent: (amount: string) => `${amount}/mo`,
+  },
+  reminders: {
+    channelName: 'Reminders',
+    charge: {
+      title: (name: string) => `${name} renews in 3 days`,
+      body: (price: string, date: string) => `${price} will be charged on ${date}.`,
+    },
+    trial: {
+      title: (name: string) => `${name} trial ends tomorrow`,
+      body: (price: string, date: string) =>
+        `You'll be charged ${price} on ${date} unless you cancel.`,
+    },
   },
   presets: {
     weekly: 'Weekly',
