@@ -37,6 +37,8 @@ export const strings = {
     billing: 'Billing period',
     every: 'Every',
     nextCharge: 'Next charge',
+    changeDate: 'Change',
+    doneDate: 'Done',
     category: 'Category',
     status: 'Status',
     paymentMethod: 'Payment method',

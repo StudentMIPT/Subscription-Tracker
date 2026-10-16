@@ -241,7 +241,7 @@ export function SubscriptionForm({
           )}
         </Field>
 
-        <Field label={strings.form.nextCharge} error={errors.date} inline>
+        <Field label={strings.form.nextCharge} error={errors.date}>
           <DateField
             value={values.nextChargeDate}
             onChange={(date) => set('nextChargeDate', date)}
@@ -292,20 +292,10 @@ export function SubscriptionForm({
   );
 }
 
-function Field({
-  label,
-  error,
-  inline,
-  children,
-}: {
-  label: string;
-  error?: string;
-  inline?: boolean;
-  children: ReactNode;
-}) {
+function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
     <View style={styles.field}>
-      <View style={inline ? styles.inlineField : styles.stackedField}>
+      <View style={styles.stackedField}>
         <ThemedText type="smallBold" themeColor="textSecondary">
           {label}
         </ThemedText>
@@ -373,12 +363,6 @@ const styles = StyleSheet.create({
   },
   stackedField: {
     gap: Spacing.two,
-  },
-  inlineField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
   },
   input: {
     fontSize: 16,
