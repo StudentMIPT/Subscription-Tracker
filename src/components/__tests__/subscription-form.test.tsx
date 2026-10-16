@@ -9,7 +9,7 @@ const defaults = { nextChargeDate: '2026-10-20', category: 'Video' };
 
 describe('validateForm', () => {
   it('reports missing name and price', () => {
-    const result = validateForm(initialFormValues(null, defaults), 'USD');
+    const result = validateForm(initialFormValues(null, defaults));
     expect(result).toEqual({
       errors: { name: 'Enter a name.', price: 'Enter a price like 9.99.' },
     });
@@ -22,7 +22,7 @@ describe('validateForm', () => {
       price: '10,99',
       preset: 'yearly' as const,
     };
-    expect(validateForm(values, 'USD')).toEqual({
+    expect(validateForm(values)).toEqual({
       input: expect.objectContaining({
         name: 'Spotify',
         amountMinor: 1099,
@@ -44,7 +44,7 @@ describe('validateForm', () => {
       preset: 'custom' as const,
       customCount: '0',
     };
-    expect(validateForm(values, 'USD')).toEqual({
+    expect(validateForm(values)).toEqual({
       errors: { count: 'Enter a whole number from 1 to 999.' },
     });
   });
@@ -57,7 +57,6 @@ describe('SubscriptionForm', () => {
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
         categories={['Video', 'Music']}
-        currency="USD"
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
       />,
@@ -68,5 +67,20 @@ describe('SubscriptionForm', () => {
 
     await fireEvent.press(screen.getByText('Custom'));
     expect(screen.getByLabelText('Every')).toBeOnTheScreen();
+  });
+
+  it('shows the price in the picked currency', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={['Video']}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+
+    await fireEvent.press(screen.getByText('EUR'));
+    expect(screen.getByText('Price (EUR)')).toBeOnTheScreen();
   });
 });

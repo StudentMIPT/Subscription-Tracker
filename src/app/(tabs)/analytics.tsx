@@ -7,9 +7,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
-import { useSubscriptions } from '@/hooks/use-subscriptions';
+import { useRates, useSubscriptions } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
+import { inBaseCurrency } from '@/lib/currency';
 import { mostExpensive, totalsByCategory, upcomingByMonth } from '@/lib/analytics';
 import { formatMoney, monthlyCostMinor, monthlyTotalMinor } from '@/lib/subscription';
 
@@ -50,10 +51,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function AnalyticsScreen() {
-  const subscriptions = useSubscriptions();
+  const stored = useSubscriptions();
+  const rates = useRates();
   const today = new Date();
 
-  if (subscriptions === null) {
+  if (stored === null) {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator />
@@ -61,6 +63,8 @@ export default function AnalyticsScreen() {
     );
   }
 
+  // Everything below is in the base currency.
+  const subscriptions = inBaseCurrency(stored, rates);
   const monthly = monthlyTotalMinor(subscriptions);
   if (monthly === 0) {
     return <EmptyState title={strings.analytics.title} message={strings.analytics.emptyMessage} />;

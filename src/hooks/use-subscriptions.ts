@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import {
   getSubscription,
   listCategories,
+  listCustomRates,
   listSubscriptions,
   onSubscriptionsChanged,
 } from '@/db/subscriptions';
+import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { Subscription } from '@/lib/subscription';
 
 /** Bumps a counter on every write so the queries below re-run. */
@@ -55,6 +57,7 @@ export function useSubscription(id: number): Subscription | null | undefined {
 
 export function useCategories(): string[] {
   const db = useSQLiteContext();
+  const version = useChangeVersion();
   const [categories, setCategories] = useState<string[]>([]);
 
   useEffect(() => {
@@ -65,7 +68,31 @@ export function useCategories(): string[] {
     return () => {
       active = false;
     };
-  }, [db]);
+  }, [db, version]);
 
   return categories;
+}
+
+/** Exchange rates (units per 1 USD): the defaults with the user's own rates on top. */
+export function useRates(): Rates {
+  return withDefaultRates(useCustomRates() ?? {});
+}
+
+/** Only the rates the user typed in, for the Settings screen. */
+export function useCustomRates(): Rates | null {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [custom, setCustom] = useState<Rates | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listCustomRates(db).then((rows) => {
+      if (active) setCustom(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return custom;
 }

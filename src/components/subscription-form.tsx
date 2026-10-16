@@ -13,6 +13,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { BASE_CURRENCY, CURRENCIES } from '@/constants/currency';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
@@ -37,6 +38,7 @@ type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date', string>>;
 type FormValues = {
   name: string;
   price: string;
+  currency: string;
   preset: BillingPreset;
   customCount: string;
   customUnit: BillingUnit;
@@ -55,6 +57,7 @@ export function initialFormValues(
     return {
       name: '',
       price: '',
+      currency: BASE_CURRENCY,
       preset: 'monthly',
       customCount: '1',
       customUnit: 'month',
@@ -68,6 +71,7 @@ export function initialFormValues(
   return {
     name: input.name,
     price: formatAmountInput(input.amountMinor),
+    currency: input.currency,
     preset: presetFor(input.billingCount, input.billingUnit),
     customCount: String(input.billingCount),
     customUnit: input.billingUnit,
@@ -82,7 +86,6 @@ export function initialFormValues(
 /** Turns form text into a validated input, or returns the errors to show. */
 export function validateForm(
   values: FormValues,
-  currency: string,
 ): { input: SubscriptionInput } | { errors: FormErrors } {
   const errors: FormErrors = {};
   const name = values.name.trim();
@@ -111,7 +114,7 @@ export function validateForm(
     input: {
       name,
       amountMinor,
-      currency,
+      currency: values.currency,
       billingCount,
       billingUnit,
       nextChargeDate: values.nextChargeDate,
@@ -127,7 +130,6 @@ type SubscriptionFormProps = {
   title: string;
   initialValues: FormValues;
   categories: string[];
-  currency: string;
   onSubmit: (input: SubscriptionInput) => Promise<void>;
   onCancel: () => void;
   /** Extra actions under the form, such as archive and delete. */
@@ -138,7 +140,6 @@ export function SubscriptionForm({
   title,
   initialValues,
   categories,
-  currency,
   onSubmit,
   onCancel,
   footer,
@@ -155,9 +156,15 @@ export function SubscriptionForm({
   const categoryOptions = categories.includes(values.category)
     ? categories
     : [...categories, values.category];
+  // Same for a currency that came from an import or an older version.
+  const currencyOptions: readonly string[] = (CURRENCIES as readonly string[]).includes(
+    values.currency,
+  )
+    ? CURRENCIES
+    : [...CURRENCIES, values.currency];
 
   async function save() {
-    const result = validateForm(values, currency);
+    const result = validateForm(values);
     if ('errors' in result) {
       setErrors(result.errors);
       return;
@@ -204,13 +211,21 @@ export function SubscriptionForm({
           />
         </Field>
 
-        <Field label={`${strings.form.price} (${currency})`} error={errors.price}>
+        <Field label={`${strings.form.price} (${values.currency})`} error={errors.price}>
           <Input
             value={values.price}
             onChangeText={(text) => set('price', text)}
             placeholder="9.99"
             accessibilityLabel={strings.form.price}
             keyboardType="decimal-pad"
+          />
+        </Field>
+
+        <Field label={strings.form.currency}>
+          <ChoiceChips
+            options={currencyOptions}
+            value={values.currency}
+            onChange={(currency) => set('currency', currency)}
           />
         </Field>
 
