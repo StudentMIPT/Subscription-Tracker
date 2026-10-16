@@ -1,0 +1,72 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { initialFormValues, SubscriptionForm, validateForm } from '@/components/subscription-form';
+
+jest.mock('@/components/date-field', () => ({ DateField: () => null }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+
+const defaults = { nextChargeDate: '2026-10-20', category: 'Video' };
+
+describe('validateForm', () => {
+  it('reports missing name and price', () => {
+    const result = validateForm(initialFormValues(null, defaults), 'USD');
+    expect(result).toEqual({
+      errors: { name: 'Enter a name.', price: 'Enter a price like 9.99.' },
+    });
+  });
+
+  it('builds an input from a filled form', () => {
+    const values = {
+      ...initialFormValues(null, defaults),
+      name: ' Spotify ',
+      price: '10,99',
+      preset: 'yearly' as const,
+    };
+    expect(validateForm(values, 'USD')).toEqual({
+      input: expect.objectContaining({
+        name: 'Spotify',
+        amountMinor: 1099,
+        currency: 'USD',
+        billingCount: 1,
+        billingUnit: 'year',
+        nextChargeDate: '2026-10-20',
+        category: 'Video',
+        status: 'active',
+      }),
+    });
+  });
+
+  it('validates the custom interval count', () => {
+    const values = {
+      ...initialFormValues(null, defaults),
+      name: 'Gym',
+      price: '30',
+      preset: 'custom' as const,
+      customCount: '0',
+    };
+    expect(validateForm(values, 'USD')).toEqual({
+      errors: { count: 'Enter a whole number from 1 to 999.' },
+    });
+  });
+});
+
+describe('SubscriptionForm', () => {
+  it('shows the custom interval fields only for a custom period', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={['Video', 'Music']}
+        currency="USD"
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Price (USD)')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Every')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Custom'));
+    expect(screen.getByLabelText('Every')).toBeOnTheScreen();
+  });
+});

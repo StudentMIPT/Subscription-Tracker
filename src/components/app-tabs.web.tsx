@@ -12,6 +12,7 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { strings } from '@/i18n/en';
 
 export default function AppTabs() {
   return (
@@ -20,10 +21,10 @@ export default function AppTabs() {
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="subscriptions" href="/" asChild>
-            <TabButton>Subscriptions</TabButton>
+            <TabButton>{strings.tabs.subscriptions}</TabButton>
           </TabTrigger>
           <TabTrigger name="analytics" href="/analytics" asChild>
-            <TabButton>Analytics</TabButton>
+            <TabButton>{strings.tabs.analytics}</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

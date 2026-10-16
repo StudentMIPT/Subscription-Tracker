@@ -14,6 +14,10 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    tint: '#208AEF',
+    onTint: '#ffffff',
+    danger: '#DC3E42',
+    separator: '#D9D9E0',
   },
   dark: {
     text: '#ffffff',
@@ -21,6 +25,10 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    tint: '#3B9EFF',
+    onTint: '#ffffff',
+    danger: '#FF6369',
+    separator: '#363A3F',
   },
 } as const;
 
@@ -62,4 +70,6 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** On web the tab bar floats over the top of the screen. */
+export const TopTabInset = Platform.select({ web: 72 }) ?? 0;
 export const MaxContentWidth = 800;
