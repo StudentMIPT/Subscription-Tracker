@@ -4,7 +4,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -41,6 +41,17 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       await db.runAsync('INSERT INTO categories (name, sort_order) VALUES (?, ?)', name, index);
     }
     version = 1;
+  }
+
+  if (version === 1) {
+    // Units of each currency per 1 USD that the user entered. Missing ones use the app defaults.
+    await db.execAsync(`
+      CREATE TABLE exchange_rates (
+        currency TEXT PRIMARY KEY NOT NULL,
+        per_usd REAL NOT NULL CHECK (per_usd > 0)
+      );
+    `);
+    version = 2;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

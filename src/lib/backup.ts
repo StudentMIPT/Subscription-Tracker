@@ -1,0 +1,149 @@
+/** Subscriptions to and from CSV, for backup, restore and editing in a spreadsheet. */
+import { CURRENCIES } from '@/constants/currency';
+import { strings } from '@/i18n/en';
+import { parseCsv, toCsv } from '@/lib/csv';
+import {
+  BILLING_UNITS,
+  STATUSES,
+  formatAmountInput,
+  parseAmount,
+  parseDateString,
+  type BillingUnit,
+  type Subscription,
+  type SubscriptionInput,
+  type SubscriptionStatus,
+} from '@/lib/subscription';
+
+export const CSV_COLUMNS = [
+  'name',
+  'price',
+  'currency',
+  'billing_count',
+  'billing_unit',
+  'next_charge_date',
+  'category',
+  'payment_method',
+  'status',
+  'notes',
+  'archived',
+] as const;
+
+type Column = (typeof CSV_COLUMNS)[number];
+
+export type ImportedSubscription = SubscriptionInput & { archived: boolean };
+
+export type ImportError = { line: number; message: string };
+
+export type ImportResult = { items: ImportedSubscription[]; errors: ImportError[] };
+
+export function subscriptionsToCsv(subs: Subscription[]): string {
+  const rows = subs.map((s) => {
+    const values: Record<Column, string> = {
+      name: s.name,
+      price: formatAmountInput(s.amountMinor),
+      currency: s.currency,
+      billing_count: String(s.billingCount),
+      billing_unit: s.billingUnit,
+      next_charge_date: s.nextChargeDate,
+      category: s.category,
+      payment_method: s.paymentMethod,
+      status: s.status,
+      notes: s.notes,
+      archived: s.archived ? 'yes' : 'no',
+    };
+    return CSV_COLUMNS.map((column) => values[column]);
+  });
+  return toCsv([[...CSV_COLUMNS], ...rows]);
+}
+
+/**
+ * Reads a CSV with a header row. Columns can be in any order; only `name`, `price` and
+ * `next_charge_date` are required, the rest fall back to the same defaults as the add form.
+ * Rows that can't be read are reported with their line number and skipped.
+ */
+export function subscriptionsFromCsv(text: string, defaultCategory: string): ImportResult {
+  const rows = parseCsv(text);
+  if (rows.length === 0) return { items: [], errors: [{ line: 1, message: strings.csv.empty }] };
+
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const missing = (['name', 'price', 'next_charge_date'] as const).filter(
+    (c) => !header.includes(c),
+  );
+  if (missing.length > 0) {
+    return {
+      items: [],
+      errors: [{ line: 1, message: strings.csv.missingColumns(missing.join(', ')) }],
+    };
+  }
+
+  const items: ImportedSubscription[] = [];
+  const errors: ImportError[] = [];
+
+  rows.slice(1).forEach((row, index) => {
+    const line = index + 2;
+    const get = (column: Column) => {
+      const at = header.indexOf(column);
+      return at === -1 ? '' : (row[at] ?? '').trim();
+    };
+
+    const name = get('name');
+    const amountMinor = parseAmount(get('price'));
+    const currency = (get('currency') || 'USD').toUpperCase();
+    const countText = get('billing_count') || '1';
+    const billingCount = Number(countText);
+    const billingUnit = (get('billing_unit') || 'month').toLowerCase() as BillingUnit;
+    const nextChargeDate = get('next_charge_date');
+    const status = (get('status') || 'active').toLowerCase() as SubscriptionStatus;
+    const archived = ['yes', 'true', '1'].includes(get('archived').toLowerCase());
+
+    const problem = (() => {
+      if (!name) return strings.csv.name;
+      if (amountMinor === null || amountMinor <= 0) return strings.csv.price(get('price'));
+      if (!(CURRENCIES as readonly string[]).includes(currency))
+        return strings.csv.currency(currency, CURRENCIES.join(', '));
+      if (!/^\d+$/.test(countText) || billingCount < 1 || billingCount > 999)
+        return strings.csv.count(countText);
+      if (!BILLING_UNITS.includes(billingUnit))
+        return strings.csv.unit(billingUnit, BILLING_UNITS.join(', '));
+      if (!parseDateString(nextChargeDate)) return strings.csv.date(nextChargeDate);
+      if (!STATUSES.includes(status)) return strings.csv.status(status, STATUSES.join(', '));
+      return null;
+    })();
+
+    if (problem || amountMinor === null) {
+      errors.push({ line, message: problem ?? '' });
+      return;
+    }
+
+    items.push({
+      name,
+      amountMinor,
+      currency,
+      billingCount,
+      billingUnit,
+      nextChargeDate,
+      category: get('category') || defaultCategory,
+      paymentMethod: get('payment_method'),
+      status,
+      notes: get('notes'),
+      archived,
+    });
+  });
+
+  return { items, errors };
+}
+
+/** Same name, price, currency, billing and date: treated as already in the app when importing. */
+export function isSameSubscription(
+  a: Omit<SubscriptionInput, 'notes' | 'paymentMethod' | 'category' | 'status'>,
+  b: Omit<SubscriptionInput, 'notes' | 'paymentMethod' | 'category' | 'status'>,
+): boolean {
+  return (
+    a.name.trim().toLowerCase() === b.name.trim().toLowerCase() &&
+    a.amountMinor === b.amountMinor &&
+    a.currency === b.currency &&
+    a.billingCount === b.billingCount &&
+    a.billingUnit === b.billingUnit &&
+    a.nextChargeDate === b.nextChargeDate
+  );
+}

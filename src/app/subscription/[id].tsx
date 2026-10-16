@@ -73,7 +73,6 @@ export default function EditSubscriptionScreen() {
         { nextChargeDate: subscription.nextChargeDate, category: subscription.category },
       )}
       categories={categories}
-      currency={subscription.currency}
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await updateSubscription(db, subscriptionId, input);

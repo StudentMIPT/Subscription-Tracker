@@ -1,0 +1,267 @@
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { pickCsv, shareCsv } from '@/backup/files';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { BASE_CURRENCY, CURRENCIES, DEFAULT_RATES } from '@/constants/currency';
+import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
+import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
+import { useCategories, useCustomRates } from '@/hooks/use-subscriptions';
+import { useTheme } from '@/hooks/use-theme';
+import { strings } from '@/i18n/en';
+import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
+import { parseRate } from '@/lib/currency';
+import { toDateString } from '@/lib/subscription';
+
+/** How many unreadable rows the import summary lists before "and N more". */
+const MAX_LISTED_ERRORS = 5;
+
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        {title}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {hint}
+      </ThemedText>
+      {children}
+    </View>
+  );
+}
+
+function RateRow({ currency, custom }: { currency: string; custom: number | undefined }) {
+  const db = useSQLiteContext();
+  const theme = useTheme();
+  const rate = custom ?? DEFAULT_RATES[currency];
+  const [text, setText] = useState(String(rate));
+  const [error, setError] = useState(false);
+
+  async function save() {
+    const value = parseRate(text);
+    if (value === null) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    await setCustomRate(db, currency, value === DEFAULT_RATES[currency] ? null : value);
+  }
+
+  async function reset() {
+    setText(String(DEFAULT_RATES[currency]));
+    setError(false);
+    await setCustomRate(db, currency, null);
+  }
+
+  return (
+    <View style={styles.rateBlock}>
+      <View style={styles.rateRow}>
+        <View style={styles.flex}>
+          <ThemedText>{strings.settings.rateLabel(BASE_CURRENCY, currency)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {custom === undefined ? strings.settings.rateDefault : strings.settings.rateCustom}
+          </ThemedText>
+        </View>
+        {custom !== undefined && (
+          <Pressable onPress={reset} accessibilityRole="button" hitSlop={Spacing.two}>
+            <ThemedText type="small" style={{ color: theme.tint }}>
+              {strings.settings.rateReset}
+            </ThemedText>
+          </Pressable>
+        )}
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onBlur={save}
+          keyboardType="decimal-pad"
+          returnKeyType="done"
+          accessibilityLabel={strings.settings.rateLabel(BASE_CURRENCY, currency)}
+          style={[styles.rateInput, { color: theme.text, backgroundColor: theme.background }]}
+        />
+      </View>
+      {error && (
+        <ThemedText type="small" themeColor="danger">
+          {strings.settings.rateError}
+        </ThemedText>
+      )}
+    </View>
+  );
+}
+
+function Button({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: theme.background },
+        (pressed || disabled) && styles.pressed,
+      ]}>
+      <ThemedText style={{ color: theme.tint }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+export default function SettingsScreen() {
+  const db = useSQLiteContext();
+  const custom = useCustomRates();
+  const categories = useCategories();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string[]>([]);
+
+  async function exportCsv() {
+    setBusy(true);
+    setMessage([]);
+    try {
+      const subs = await listSubscriptions(db);
+      if (subs.length === 0) {
+        setMessage([strings.settings.exportEmpty]);
+        return;
+      }
+      await shareCsv(`subscriptions-${toDateString(new Date())}.csv`, subscriptionsToCsv(subs));
+    } catch {
+      setMessage([strings.settings.exportFailed]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importCsv() {
+    setBusy(true);
+    setMessage([]);
+    try {
+      const text = await pickCsv();
+      if (text === null) return;
+      const { items, errors } = subscriptionsFromCsv(text, categories[0] ?? 'Other');
+      const existing = await listSubscriptions(db);
+      // Importing the same backup twice, or a file with repeated rows, adds each one only once.
+      const fresh: typeof items = [];
+      for (const item of items) {
+        const known = [...existing, ...fresh].some((other) => isSameSubscription(item, other));
+        if (!known) fresh.push(item);
+      }
+      await importSubscriptions(db, fresh);
+
+      const lines = [strings.settings.imported(fresh.length)];
+      const duplicates = items.length - fresh.length;
+      if (duplicates > 0) lines.push(strings.settings.skippedDuplicates(duplicates));
+      if (errors.length > 0) {
+        lines.push(strings.settings.skippedErrors(errors.length));
+        errors
+          .slice(0, MAX_LISTED_ERRORS)
+          .forEach((e) => lines.push(strings.settings.errorLine(e.line, e.message)));
+        if (errors.length > MAX_LISTED_ERRORS) {
+          lines.push(strings.settings.moreErrors(errors.length - MAX_LISTED_ERRORS));
+        }
+      }
+      setMessage(lines);
+    } catch {
+      setMessage([strings.settings.importFailed]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets>
+          <ThemedText type="subtitle">{strings.settings.title}</ThemedText>
+
+          <Section title={strings.settings.backup} hint={strings.settings.backupHint}>
+            <Button
+              label={busy ? strings.settings.working : strings.settings.export}
+              onPress={exportCsv}
+              disabled={busy}
+            />
+            <Button label={strings.settings.import} onPress={importCsv} disabled={busy} />
+            {message.length > 0 && (
+              <View accessibilityLiveRegion="polite">
+                {message.map((line, index) => (
+                  <ThemedText key={index} type="small">
+                    {line}
+                  </ThemedText>
+                ))}
+              </View>
+            )}
+          </Section>
+
+          <Section title={strings.settings.rates} hint={strings.settings.ratesHint(BASE_CURRENCY)}>
+            {custom &&
+              CURRENCIES.filter((c) => c !== BASE_CURRENCY).map((currency) => (
+                <RateRow key={currency} currency={currency} custom={custom[currency]} />
+              ))}
+          </Section>
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    maxWidth: MaxContentWidth,
+  },
+  content: {
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingTop: TopTabInset + Spacing.three,
+    paddingBottom: BottomTabInset + Spacing.four,
+  },
+  card: {
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+  },
+  flex: {
+    flex: 1,
+  },
+  rateBlock: {
+    gap: Spacing.one,
+  },
+  rateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  rateInput: {
+    width: 96,
+    fontSize: 16,
+    textAlign: 'right',
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.two + Spacing.one,
+    borderRadius: Spacing.two,
+  },
+  button: {
+    alignItems: 'center',
+    paddingVertical: Spacing.two + Spacing.one,
+    borderRadius: Spacing.two + Spacing.one,
+  },
+  pressed: {
+    opacity: 0.5,
+  },
+});

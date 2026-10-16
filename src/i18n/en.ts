@@ -8,6 +8,7 @@ export const strings = {
   tabs: {
     subscriptions: 'Subscriptions',
     analytics: 'Analytics',
+    settings: 'Settings',
   },
   list: {
     title: 'Subscriptions',
@@ -34,6 +35,7 @@ export const strings = {
     name: 'Name',
     namePlaceholder: 'Netflix',
     price: 'Price',
+    currency: 'Currency',
     billing: 'Billing period',
     every: 'Every',
     nextCharge: 'Next charge',
@@ -67,6 +69,47 @@ export const strings = {
     nextMonths: 'Charges in the next 6 months',
     mostExpensive: 'Most expensive',
     monthlyEquivalent: (amount: string) => `${amount}/mo`,
+  },
+  settings: {
+    title: 'Settings',
+    rates: 'Exchange rates',
+    ratesHint: (base: string) =>
+      `Totals and analytics are in ${base}. Prices in other currencies are converted with these rates. They don't update on their own, so edit any that are off.`,
+    rateLabel: (base: string, currency: string) => `1 ${base} in ${currency}`,
+    rateDefault: 'default',
+    rateCustom: 'yours',
+    rateReset: 'Use default',
+    rateError: 'Enter a number above 0, like 92.5.',
+    backup: 'Backup',
+    backupHint:
+      'Export saves all subscriptions, archived ones included, to a CSV file you can keep in Files or open in a spreadsheet. Import adds subscriptions from such a file.',
+    export: 'Export to CSV',
+    import: 'Import from CSV',
+    working: 'Working…',
+    exportEmpty: 'There are no subscriptions to export yet.',
+    exportFailed: 'Could not export. Try again.',
+    importFailed: 'Could not read that file. Pick a CSV file.',
+    importTitle: 'Import finished',
+    imported: (n: number) => (n === 1 ? 'Added 1 subscription.' : `Added ${n} subscriptions.`),
+    skippedDuplicates: (n: number) =>
+      n === 1 ? '1 was already in the app.' : `${n} were already in the app.`,
+    skippedErrors: (n: number) =>
+      n === 1 ? '1 row could not be read:' : `${n} rows could not be read:`,
+    errorLine: (line: number, message: string) => `Line ${line}: ${message}`,
+    moreErrors: (n: number) => `…and ${n} more.`,
+    ok: 'OK',
+  },
+  csv: {
+    empty: 'The file is empty.',
+    missingColumns: (columns: string) => `Missing columns: ${columns}.`,
+    name: 'Name is empty.',
+    price: (value: string) => `Price "${value}" is not a number like 9.99.`,
+    currency: (value: string, allowed: string) =>
+      `Currency "${value}" is not supported. Use one of ${allowed}.`,
+    count: (value: string) => `Billing count "${value}" must be a whole number from 1 to 999.`,
+    unit: (value: string, allowed: string) => `Billing unit "${value}" must be one of ${allowed}.`,
+    date: (value: string) => `Date "${value}" must look like 2026-10-31.`,
+    status: (value: string, allowed: string) => `Status "${value}" must be one of ${allowed}.`,
   },
   reminders: {
     channelName: 'Reminders',

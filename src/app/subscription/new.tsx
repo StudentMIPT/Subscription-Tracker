@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { ThemedView } from '@/components/themed-view';
-import { BASE_CURRENCY } from '@/constants/currency';
 import { createSubscription } from '@/db/subscriptions';
 import { useCategories } from '@/hooks/use-subscriptions';
 import { strings } from '@/i18n/en';
@@ -30,7 +29,6 @@ export default function NewSubscriptionScreen() {
         category: categories[0],
       })}
       categories={categories}
-      currency={BASE_CURRENCY}
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await createSubscription(db, input);
