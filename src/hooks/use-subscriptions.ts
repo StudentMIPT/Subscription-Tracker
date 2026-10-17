@@ -1,6 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
+import { BASE_CURRENCY } from '@/constants/currency';
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
 import { getLiveRates } from '@/db/live-rates';
 import { listPaymentMethods } from '@/db/payment-methods';
@@ -192,13 +193,14 @@ export function useAppSettings(): AppSettings | null {
 
 /**
  * What the form's pickers and suggestions need: favourite currencies, currencies in use, which
- * ones have a rate, and payment methods of active subscriptions.
+ * ones have a rate, payment methods of active subscriptions, and the default currency.
  */
 export function useFormOptions(): {
   favouriteCurrencies: string[];
   currenciesInUse: string[];
   hasRate: (currency: string) => boolean;
   paymentMethods: string[];
+  defaultCurrency: string;
 } {
   const subscriptions = useSubscriptions();
   const settings = useAppSettings();
@@ -218,5 +220,6 @@ export function useFormOptions(): {
     currenciesInUse,
     hasRate: (currency) => (rates[currency] ?? 0) > 0,
     paymentMethods,
+    defaultCurrency: settings?.defaultCurrency ?? BASE_CURRENCY,
   };
 }

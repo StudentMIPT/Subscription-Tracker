@@ -47,6 +47,10 @@ export const strings = {
     plan: 'Plan (optional)',
     planPlaceholder: 'Pro, Family, Premium…',
     useSuggestion: (option: string) => `Use ${option}`,
+    planPrice: (plan: string, price: string, currency: string, billing: 'month' | 'year') =>
+      `${plan} · ${price} ${currency}/${billing}`,
+    planPricesHint: (asOf: string) =>
+      `Approximate prices as of ${asOf}. Tap one to fill in the plan and price, then check it against your receipt.`,
     price: 'Price',
     currency: 'Currency',
     billing: 'Billing period',
