@@ -18,6 +18,7 @@ type SubscriptionRow = {
   billing_count: number;
   billing_unit: BillingUnit;
   next_charge_date: string;
+  start_date: string;
   category: string;
   payment_method: string;
   status: SubscriptionStatus;
@@ -25,7 +26,7 @@ type SubscriptionRow = {
   archived: number;
 };
 
-const COLUMNS = `id, name, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date,
+const COLUMNS = `id, name, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date, start_date,
   category, payment_method, status, notes, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
@@ -38,6 +39,7 @@ function fromRow(row: SubscriptionRow): Subscription {
     billingCount: row.billing_count,
     billingUnit: row.billing_unit,
     nextChargeDate: row.next_charge_date,
+    startDate: row.start_date,
     category: row.category,
     paymentMethod: row.payment_method,
     status: row.status,
@@ -59,6 +61,7 @@ function toParams(input: SubscriptionInput) {
     input.status,
     input.notes.trim(),
     input.plan.trim(),
+    input.startDate,
   ];
 }
 
@@ -98,8 +101,8 @@ export async function createSubscription(
 ): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-      next_charge_date, category, payment_method, status, notes, plan)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      next_charge_date, category, payment_method, status, notes, plan, start_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
   notifyChanged();
@@ -114,7 +117,7 @@ export async function updateSubscription(
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
-      notes = ?, plan = ?, updated_at = datetime('now')
+      notes = ?, plan = ?, start_date = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
@@ -160,8 +163,8 @@ export async function importSubscriptions(
       );
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-          next_charge_date, category, payment_method, status, notes, plan, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          next_charge_date, category, payment_method, status, notes, plan, start_date, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }

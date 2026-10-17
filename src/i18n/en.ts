@@ -44,6 +44,13 @@ export const strings = {
     nextCharge: 'Next charge',
     changeDate: 'Change',
     doneDate: 'Done',
+    startDate: 'Started on (optional)',
+    addStartDate: 'Add start date',
+    removeStartDate: 'Remove start date',
+    spentTitle: 'Total spent',
+    spent: (amount: string, charges: number, since: string) =>
+      `${amount} in ${charges === 1 ? '1 charge' : `${charges} charges`} since ${since}.`,
+    spentHint: 'Counted with the current price and billing period.',
     category: 'Category',
     status: 'Status',
     paymentMethod: 'Payment method',
@@ -61,6 +68,7 @@ export const strings = {
       price: 'Enter a price like 9.99.',
       count: 'Enter a whole number from 1 to 999.',
       date: 'Pick a date.',
+      startDate: 'The start date cannot be in the future.',
     },
   },
   currency: {

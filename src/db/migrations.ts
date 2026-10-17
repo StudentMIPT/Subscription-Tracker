@@ -4,7 +4,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -75,6 +75,12 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     // Optional plan name, such as Pro or Family.
     await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN plan TEXT NOT NULL DEFAULT ''`);
     version = 4;
+  }
+
+  if (version === 4) {
+    // Optional `YYYY-MM-DD` the subscription started; empty when unknown.
+    await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN start_date TEXT NOT NULL DEFAULT ''`);
+    version = 5;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

@@ -15,7 +15,13 @@ import {
 import { useCategories, useFormOptions, useSubscription } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import { toDateString, upcomingChargeDate } from '@/lib/subscription';
+import {
+  chargesSinceStart,
+  formatMoney,
+  parseDateString,
+  toDateString,
+  upcomingChargeDate,
+} from '@/lib/subscription';
 
 export default function EditSubscriptionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -62,6 +68,8 @@ export default function EditSubscriptionScreen() {
 
   // Show the next charge that is still ahead, not a date that has already passed.
   const nextCharge = upcomingChargeDate(subscription, new Date());
+  const charges = chargesSinceStart(subscription, new Date());
+  const startedOn = parseDateString(subscription.startDate);
 
   return (
     <SubscriptionForm
@@ -82,6 +90,27 @@ export default function EditSubscriptionScreen() {
       }}
       footer={
         <View style={styles.actions}>
+          {charges !== null && startedOn && (
+            <View style={[styles.spent, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                {strings.form.spentTitle}
+              </ThemedText>
+              <ThemedText>
+                {strings.form.spent(
+                  formatMoney(charges * subscription.amountMinor, subscription.currency),
+                  charges,
+                  startedOn.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  }),
+                )}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.form.spentHint}
+              </ThemedText>
+            </View>
+          )}
           <Pressable
             onPress={archive}
             accessibilityRole="button"
@@ -118,6 +147,11 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: Spacing.two,
+  },
+  spent: {
+    gap: Spacing.one,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
   },
   action: {
     alignItems: 'center',
