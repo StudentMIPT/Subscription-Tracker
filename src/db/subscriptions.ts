@@ -69,7 +69,7 @@ export function onSubscriptionsChanged(listener: () => void): () => void {
   };
 }
 
-function notifyChanged() {
+export function notifyChanged() {
   listeners.forEach((listener) => listener());
 }
 

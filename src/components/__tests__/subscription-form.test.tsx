@@ -104,4 +104,23 @@ describe('SubscriptionForm', () => {
     expect(screen.getByText('Japanese Yen')).toBeOnTheScreen();
     expect(screen.getByText('no rate')).toBeOnTheScreen();
   });
+
+  it('starts in the default currency and lists favourites first', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, { ...defaults, currency: 'GEL' })}
+        categories={['Video']}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+        favouriteCurrencies={['RUB', 'EUR']}
+      />,
+    );
+
+    expect(screen.getByText('Price (GEL)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Currency: GEL Georgian Lari'));
+    expect(screen.getByText('Favourites')).toBeOnTheScreen();
+    const names = screen.getAllByText(/Russian Ruble|Euro/).map((node) => node.props.children);
+    expect(names.slice(0, 2)).toEqual(['Russian Ruble', 'Euro']);
+  });
 });

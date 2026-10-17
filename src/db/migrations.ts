@@ -4,7 +4,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -52,6 +52,23 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       );
     `);
     version = 2;
+  }
+
+  if (version === 2) {
+    // App-wide choices as key and JSON value. Favourites start as the currencies the app offered
+    // before the full list, so the old quick picks stay at the top.
+    await db.execAsync(`
+      CREATE TABLE app_settings (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+      );
+    `);
+    await db.runAsync(
+      'INSERT INTO app_settings (key, value) VALUES (?, ?)',
+      'favourite_currencies',
+      JSON.stringify(['USD', 'EUR', 'GBP', 'RUB', 'KZT', 'TRY', 'GEL', 'AMD', 'AED']),
+    );
+    version = 3;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

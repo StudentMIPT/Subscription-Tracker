@@ -1,6 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
+import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
   listCategories,
@@ -97,13 +98,38 @@ export function useCustomRates(): Rates | null {
   return custom;
 }
 
-/** What the currency picker needs: currencies already in use and which ones have a rate. */
+/** App-wide choices from Settings, or `null` while loading. */
+export function useAppSettings(): AppSettings | null {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAppSettings(db).then((value) => {
+      if (active) setSettings(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return settings;
+}
+
+/** What the currency picker needs: favourites, currencies in use and which ones have a rate. */
 export function useCurrencyOptions(): {
+  favouriteCurrencies: string[];
   currenciesInUse: string[];
   hasRate: (currency: string) => boolean;
 } {
   const subscriptions = useSubscriptions();
+  const settings = useAppSettings();
   const rates = useRates();
   const currenciesInUse = [...new Set((subscriptions ?? []).map((sub) => sub.currency))];
-  return { currenciesInUse, hasRate: (currency) => (rates[currency] ?? 0) > 0 };
+  return {
+    favouriteCurrencies: settings?.favouriteCurrencies ?? [],
+    currenciesInUse,
+    hasRate: (currency) => (rates[currency] ?? 0) > 0,
+  };
 }

@@ -8,9 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { currencyName, currencySections } from '@/lib/currency';
 
-type CurrencyPickerProps = {
-  value: string;
-  onChange: (currency: string) => void;
+type CurrencyOptions = {
   /** Shown first, in this order. */
   favourites?: readonly string[];
   /** Currencies other subscriptions already use; shown right after the favourites. */
@@ -19,33 +17,30 @@ type CurrencyPickerProps = {
   hasRate?: (currency: string) => boolean;
 };
 
+type CurrencyPickerProps = CurrencyOptions & {
+  value: string;
+  onChange: (currency: string) => void;
+  /** Names the field for screen readers and titles the list. */
+  label?: string;
+};
+
 /** A field showing the chosen currency that opens a searchable list of all currencies. */
 export function CurrencyPicker({
   value,
   onChange,
-  favourites = [],
-  inUse = [],
+  label = strings.form.currency,
   hasRate = () => true,
+  ...options
 }: CurrencyPickerProps) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-
-  const close = () => {
-    setOpen(false);
-    setQuery('');
-  };
-
-  const sections = currencySections({ favourites, inUse, query, selected: value }).map(
-    (section) => ({ title: strings.currency.sections[section.key], data: section.codes }),
-  );
 
   return (
     <>
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${strings.form.currency}: ${value} ${currencyName(value)}`}
+        accessibilityLabel={`${label}: ${value} ${currencyName(value)}`}
         style={({ pressed }) => [
           styles.field,
           { backgroundColor: theme.backgroundElement },
@@ -62,79 +57,123 @@ export function CurrencyPicker({
           {strings.currency.noRateHint(value)}
         </ThemedText>
       )}
-
-      <Modal
+      <CurrencyListModal
         visible={open}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={close}>
-        <ThemedView style={styles.sheet}>
-          <View style={styles.header}>
-            <ThemedText type="smallBold">{strings.form.currency}</ThemedText>
-            <Pressable onPress={close} accessibilityRole="button" hitSlop={Spacing.two}>
-              <ThemedText style={{ color: theme.tint }}>{strings.form.cancel}</ThemedText>
-            </Pressable>
-          </View>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={strings.currency.searchPlaceholder}
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel={strings.currency.searchPlaceholder}
-            autoCorrect={false}
-            autoCapitalize="none"
-            clearButtonMode="while-editing"
-            style={[styles.search, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-          />
-          <SectionList
-            sections={sections}
-            keyExtractor={(code) => code}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            stickySectionHeadersEnabled={false}
-            initialNumToRender={30}
-            renderSectionHeader={({ section }) => (
-              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                {section.title}
-              </ThemedText>
-            )}
-            renderItem={({ item: code }) => {
-              const selected = code === value;
-              return (
-                <Pressable
-                  onPress={() => {
-                    onChange(code);
-                    close();
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <ThemedText style={styles.code}>{code}</ThemedText>
-                  <ThemedText numberOfLines={1} style={styles.flex}>
-                    {currencyName(code)}
-                  </ThemedText>
-                  {!hasRate(code) && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {strings.currency.noRate}
-                    </ThemedText>
-                  )}
-                  {selected && <ThemedText style={{ color: theme.tint }}>✓</ThemedText>}
-                </Pressable>
-              );
-            }}
-            ItemSeparatorComponent={() => (
-              <View style={[styles.separator, { backgroundColor: theme.separator }]} />
-            )}
-            ListEmptyComponent={
-              <ThemedText themeColor="textSecondary" style={styles.empty}>
-                {strings.currency.noMatches}
-              </ThemedText>
-            }
-            contentContainerStyle={styles.list}
-          />
-        </ThemedView>
-      </Modal>
+        title={label}
+        value={value}
+        hasRate={hasRate}
+        {...options}
+        onClose={() => setOpen(false)}
+        onSelect={onChange}
+      />
     </>
+  );
+}
+
+type CurrencyListModalProps = CurrencyOptions & {
+  visible: boolean;
+  title: string;
+  /** Marked with a check. */
+  value?: string;
+  onSelect: (currency: string) => void;
+  onClose: () => void;
+};
+
+/** A sheet with a search box and every currency, grouped as `currencySections` orders them. */
+export function CurrencyListModal({
+  visible,
+  title,
+  value,
+  onSelect,
+  onClose,
+  favourites = [],
+  inUse = [],
+  hasRate = () => true,
+}: CurrencyListModalProps) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+
+  const close = () => {
+    onClose();
+    setQuery('');
+  };
+
+  const sections = currencySections({ favourites, inUse, query, selected: value }).map(
+    (section) => ({ title: strings.currency.sections[section.key], data: section.codes }),
+  );
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={close}>
+      <ThemedView style={styles.sheet}>
+        <View style={styles.header}>
+          <ThemedText type="smallBold">{title}</ThemedText>
+          <Pressable onPress={close} accessibilityRole="button" hitSlop={Spacing.two}>
+            <ThemedText style={{ color: theme.tint }}>{strings.form.cancel}</ThemedText>
+          </Pressable>
+        </View>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={strings.currency.searchPlaceholder}
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel={strings.currency.searchPlaceholder}
+          autoCorrect={false}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+          style={[styles.search, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+        />
+        <SectionList
+          sections={sections}
+          keyExtractor={(code) => code}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={30}
+          renderSectionHeader={({ section }) => (
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+              {section.title}
+            </ThemedText>
+          )}
+          renderItem={({ item: code }) => {
+            const selected = code === value;
+            return (
+              <Pressable
+                onPress={() => {
+                  onSelect(code);
+                  close();
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <ThemedText style={styles.code}>{code}</ThemedText>
+                <ThemedText numberOfLines={1} style={styles.flex}>
+                  {currencyName(code)}
+                </ThemedText>
+                {!hasRate(code) && (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {strings.currency.noRate}
+                  </ThemedText>
+                )}
+                {selected && <ThemedText style={{ color: theme.tint }}>✓</ThemedText>}
+              </Pressable>
+            );
+          }}
+          ItemSeparatorComponent={() => (
+            <View style={[styles.separator, { backgroundColor: theme.separator }]} />
+          )}
+          ListEmptyComponent={
+            <ThemedText themeColor="textSecondary" style={styles.empty}>
+              {strings.currency.noMatches}
+            </ThemedText>
+          }
+          contentContainerStyle={styles.list}
+        />
+      </ThemedView>
+    </Modal>
   );
 }
 
