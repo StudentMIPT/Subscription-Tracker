@@ -34,6 +34,8 @@ export const BILLING_PRESETS: Record<
 export type Subscription = {
   id: number;
   name: string;
+  /** An emoji shown as the icon, or empty for the first letter of the name. */
+  icon: string;
   /** Optional plan or tier, such as Pro or Family. Empty when not set. */
   plan: string;
   /** Price in minor units (cents), to avoid floating point errors. */
@@ -363,4 +365,45 @@ export function totalSpent(
   }
   add(sub, parseDateString(sub.planSince) ?? start, end);
   return [...totals.values()];
+}
+
+// ---------- Icons ----------
+
+/** Background colors for letter icons; a name always gets the same one. */
+export const ICON_COLORS = [
+  '#E5484D',
+  '#F76B15',
+  '#FFC53D',
+  '#46A758',
+  '#12A594',
+  '#0090FF',
+  '#6E56CF',
+  '#D6409F',
+] as const;
+
+export function iconColor(name: string): string {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.codePointAt(0)!) | 0;
+  return ICON_COLORS[Math.abs(hash) % ICON_COLORS.length];
+}
+
+/** The first letter or digit of the name, upper case, or "?" for an empty name. */
+export function iconLetter(name: string): string {
+  const first = [...name.trim()][0];
+  return first ? first.toUpperCase() : '?';
+}
+
+/** The first emoji or character of typed text, so the field keeps a single icon. */
+export function firstGrapheme(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  if (Segmenter) {
+    const first = new Segmenter(undefined, { granularity: 'grapheme' })
+      .segment(trimmed)
+      [Symbol.iterator]()
+      .next().value;
+    if (first) return first.segment;
+  }
+  return [...trimmed][0];
 }

@@ -5,6 +5,7 @@ const before: Subscription = {
   id: 1,
   name: 'Claude',
   plan: 'Pro',
+  icon: '',
   amountMinor: 2000,
   currency: 'USD',
   billingCount: 1,

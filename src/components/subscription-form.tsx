@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
+import { SubscriptionIcon } from '@/components/subscription-icon';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
@@ -24,6 +25,7 @@ import { formatDay } from '@/lib/history';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
+  firstGrapheme,
   STATUSES,
   formatAmountInput,
   lastChargeOnOrBefore,
@@ -40,12 +42,37 @@ import {
   type SubscriptionStatus,
 } from '@/lib/subscription';
 
+/** One-tap icons; any other emoji can be typed with the emoji keyboard. */
+const QUICK_ICONS = [
+  '🎬',
+  '🎵',
+  '🎮',
+  '📚',
+  '📰',
+  '🤖',
+  '☁️',
+  '🔒',
+  '📱',
+  '🌐',
+  '🏠',
+  '💡',
+  '💳',
+  '🏦',
+  '💪',
+  '🧘',
+  '🎓',
+  '🛒',
+  '🚗',
+  '⭐',
+];
+
 const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'custom'];
 
 type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date' | 'startDate', string>>;
 
 type FormValues = {
   name: string;
+  icon: string;
   plan: string;
   price: string;
   currency: string;
@@ -76,6 +103,7 @@ export function initialFormValues(
   if (!input) {
     return {
       name: '',
+      icon: '',
       plan: '',
       price: '',
       currency: defaults.currency ?? BASE_CURRENCY,
@@ -94,6 +122,7 @@ export function initialFormValues(
   }
   return {
     name: input.name,
+    icon: input.icon,
     plan: input.plan,
     price: formatAmountInput(input.amountMinor),
     currency: input.currency,
@@ -158,6 +187,7 @@ export function validateForm(
   return {
     input: {
       name,
+      icon: values.icon,
       plan: values.plan,
       amountMinor,
       currency: values.currency,
@@ -312,6 +342,34 @@ export function SubscriptionForm({
             returnKeyType="next"
           />
           <Suggestions options={serviceSuggestions} onPick={pickService} />
+        </Field>
+
+        <Field label={strings.form.icon}>
+          <View style={styles.iconRow}>
+            <SubscriptionIcon name={values.name} icon={values.icon} size={48} />
+            <Input
+              value={values.icon}
+              onChangeText={(text) => set('icon', firstGrapheme(text))}
+              placeholder={strings.form.iconPlaceholder}
+              accessibilityLabel={strings.form.icon}
+              style={styles.flex}
+            />
+            {values.icon !== '' && (
+              <TextButton label={strings.form.useLetter} onPress={() => set('icon', '')} />
+            )}
+          </View>
+          <View style={styles.suggestions}>
+            {QUICK_ICONS.map((emoji) => (
+              <Pressable
+                key={emoji}
+                onPress={() => set('icon', emoji)}
+                accessibilityRole="button"
+                accessibilityLabel={strings.form.useSuggestion(emoji)}
+                style={({ pressed }) => [styles.emoji, pressed && styles.pressed]}>
+                <ThemedText style={styles.emojiText}>{emoji}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
         </Field>
 
         <Field label={strings.form.plan}>
@@ -539,6 +597,19 @@ export function Suggestions({
   );
 }
 
+function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+      <ThemedText style={{ color: theme.tint }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 export function Input({ style, ...props }: TextInputProps) {
   const theme = useTheme();
   return (
@@ -613,6 +684,21 @@ const styles = StyleSheet.create({
     minHeight: 88,
     textAlignVertical: 'top',
   },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  flex: {
+    flex: 1,
+  },
+  emoji: {
+    padding: Spacing.one,
+  },
+  emojiText: {
+    fontSize: 24,
+    lineHeight: 32,
+  },
   suggestions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -631,6 +717,9 @@ const styles = StyleSheet.create({
   },
   bold: {
     fontWeight: 700,
+  },
+  textButton: {
+    alignSelf: 'flex-start',
   },
   pressed: {
     opacity: 0.5,
