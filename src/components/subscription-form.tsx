@@ -15,6 +15,7 @@ import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY } from '@/constants/currency';
+import { KNOWN_SERVICES } from '@/constants/known-services';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
@@ -26,6 +27,7 @@ import {
   parseAmount,
   parseDateString,
   presetFor,
+  suggest,
   type BillingPreset,
   type BillingUnit,
   type SubscriptionInput,
@@ -38,6 +40,7 @@ type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date', string>>;
 
 type FormValues = {
   name: string;
+  plan: string;
   price: string;
   currency: string;
   preset: BillingPreset;
@@ -57,6 +60,7 @@ export function initialFormValues(
   if (!input) {
     return {
       name: '',
+      plan: '',
       price: '',
       currency: defaults.currency ?? BASE_CURRENCY,
       preset: 'monthly',
@@ -71,6 +75,7 @@ export function initialFormValues(
   }
   return {
     name: input.name,
+    plan: input.plan,
     price: formatAmountInput(input.amountMinor),
     currency: input.currency,
     preset: presetFor(input.billingCount, input.billingUnit),
@@ -114,6 +119,7 @@ export function validateForm(
   return {
     input: {
       name,
+      plan: values.plan,
       amountMinor,
       currency: values.currency,
       billingCount,
@@ -139,6 +145,8 @@ type SubscriptionFormProps = {
   currenciesInUse?: readonly string[];
   /** Whether totals can convert a currency; the picker flags the ones they can't. */
   hasRate?: (currency: string) => boolean;
+  /** Payment methods of other active subscriptions, offered as one-tap suggestions. */
+  paymentMethods?: readonly string[];
   /** Extra actions under the form, such as archive and delete. */
   footer?: ReactNode;
 };
@@ -152,6 +160,7 @@ export function SubscriptionForm({
   favouriteCurrencies,
   currenciesInUse,
   hasRate,
+  paymentMethods = [],
   footer,
 }: SubscriptionFormProps) {
   const theme = useTheme();
@@ -166,6 +175,23 @@ export function SubscriptionForm({
   const categoryOptions = categories.includes(values.category)
     ? categories
     : [...categories, values.category];
+
+  const serviceSuggestions = suggest(
+    KNOWN_SERVICES.map((service) => service.name),
+    values.name,
+  );
+  const pickService = (name: string) => {
+    const service = KNOWN_SERVICES.find((s) => s.name === name);
+    setValues((current) => ({
+      ...current,
+      name,
+      category:
+        service && categories.includes(service.category) ? service.category : current.category,
+    }));
+  };
+  const paymentSuggestions = values.paymentMethod.trim()
+    ? suggest(paymentMethods, values.paymentMethod)
+    : paymentMethods.slice(0, 5);
 
   async function save() {
     const result = validateForm(values);
@@ -212,6 +238,17 @@ export function SubscriptionForm({
             accessibilityLabel={strings.form.name}
             autoCapitalize="words"
             returnKeyType="next"
+          />
+          <Suggestions options={serviceSuggestions} onPick={pickService} />
+        </Field>
+
+        <Field label={strings.form.plan}>
+          <Input
+            value={values.plan}
+            onChangeText={(text) => set('plan', text)}
+            placeholder={strings.form.planPlaceholder}
+            accessibilityLabel={strings.form.plan}
+            autoCapitalize="words"
           />
         </Field>
 
@@ -294,6 +331,10 @@ export function SubscriptionForm({
             placeholder={strings.form.paymentMethodPlaceholder}
             accessibilityLabel={strings.form.paymentMethod}
           />
+          <Suggestions
+            options={paymentSuggestions}
+            onPick={(method) => set('paymentMethod', method)}
+          />
         </Field>
 
         <Field label={strings.form.notes}>
@@ -327,6 +368,38 @@ function Field({ label, error, children }: { label: string; error?: string; chil
           {error}
         </ThemedText>
       )}
+    </View>
+  );
+}
+
+/** One-tap pills under a text field; renders nothing when there is nothing to suggest. */
+function Suggestions({
+  options,
+  onPick,
+}: {
+  options: readonly string[];
+  onPick: (option: string) => void;
+}) {
+  const theme = useTheme();
+  if (options.length === 0) return null;
+  return (
+    <View style={styles.suggestions}>
+      {options.map((option) => (
+        <Pressable
+          key={option}
+          onPress={() => onPick(option)}
+          accessibilityRole="button"
+          accessibilityLabel={strings.form.useSuggestion(option)}
+          style={({ pressed }) => [
+            styles.suggestion,
+            { borderColor: theme.separator },
+            pressed && styles.pressed,
+          ]}>
+          <ThemedText type="small" style={{ color: theme.tint }}>
+            {option}
+          </ThemedText>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -404,6 +477,17 @@ const styles = StyleSheet.create({
   notes: {
     minHeight: 88,
     textAlignVertical: 'top',
+  },
+  suggestions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  suggestion: {
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two + Spacing.one,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   headerButton: {
     paddingHorizontal: Spacing.two,

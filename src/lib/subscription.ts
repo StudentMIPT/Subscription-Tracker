@@ -34,6 +34,8 @@ export const BILLING_PRESETS: Record<
 export type Subscription = {
   id: number;
   name: string;
+  /** Optional plan or tier, such as Pro or Family. Empty when not set. */
+  plan: string;
   /** Price in minor units (cents), to avoid floating point errors. */
   amountMinor: number;
   currency: string;
@@ -190,4 +192,39 @@ export function monthlyTotalMinor(subs: Subscription[]): number {
       .filter((s) => !s.archived && s.status === 'active')
       .reduce((sum, s) => sum + monthlyCostMinor(s), 0),
   );
+}
+
+// ---------- Suggestions while typing ----------
+
+/**
+ * Up to `limit` options that start with `text`, or have a word that does, ignoring case.
+ * Nothing is suggested for an empty field or once the text already equals an option.
+ */
+export function suggest(options: readonly string[], text: string, limit = 5): string[] {
+  const query = text.trim().toLowerCase();
+  if (!query) return [];
+  if (options.some((option) => option.toLowerCase() === query)) return [];
+  const starts = options.filter((option) => option.toLowerCase().startsWith(query));
+  const words = options.filter(
+    (option) =>
+      !starts.includes(option) &&
+      option
+        .toLowerCase()
+        .split(/\s+/)
+        .some((word) => word.startsWith(query)),
+  );
+  return [...starts, ...words].slice(0, limit);
+}
+
+/** Payment methods of subscriptions that are still being paid, most used first. */
+export function activePaymentMethods(subs: Subscription[]): string[] {
+  const counts = new Map<string, number>();
+  for (const sub of subs) {
+    const method = sub.paymentMethod.trim();
+    if (!method || sub.archived || sub.status === 'cancelled') continue;
+    counts.set(method, (counts.get(method) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([method]) => method);
 }

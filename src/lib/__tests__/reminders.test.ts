@@ -5,6 +5,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
   return {
     id: 1,
     name: 'Netflix',
+    plan: '',
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,

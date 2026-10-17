@@ -41,6 +41,7 @@ export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRo
     subscription.category,
     describeBilling(subscription.billingCount, subscription.billingUnit),
   ];
+  if (subscription.plan) details.unshift(subscription.plan);
   if (subscription.status === 'trial') details.unshift(strings.statuses.trial);
 
   return (

@@ -5,6 +5,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
   return {
     id: 1,
     name: 'Netflix',
+    plan: '',
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,
@@ -26,6 +27,7 @@ const subs = [
   sub({
     id: 3,
     name: 'iCloud',
+    plan: '',
     amountMinor: 12000,
     billingUnit: 'year',
     nextChargeDate: '2027-01-05',

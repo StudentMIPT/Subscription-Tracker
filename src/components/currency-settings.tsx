@@ -6,7 +6,7 @@ import { CurrencyListModal, CurrencyPicker } from '@/components/currency-picker'
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { setAppSetting, type AppSettings } from '@/db/settings';
-import { useCurrencyOptions } from '@/hooks/use-subscriptions';
+import { useFormOptions } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { currencyName } from '@/lib/currency';
@@ -15,7 +15,7 @@ import { currencyName } from '@/lib/currency';
 export function CurrencySettings({ settings }: { settings: AppSettings }) {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const { currenciesInUse, hasRate } = useCurrencyOptions();
+  const { currenciesInUse, hasRate } = useFormOptions();
   const [adding, setAdding] = useState(false);
   const favourites = settings.favouriteCurrencies;
 

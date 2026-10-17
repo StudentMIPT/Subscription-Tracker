@@ -13,7 +13,7 @@ import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subs
 import {
   useAppSettings,
   useCategories,
-  useCurrencyOptions,
+  useFormOptions,
   useCustomRates,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
@@ -132,7 +132,7 @@ export default function SettingsScreen() {
   const db = useSQLiteContext();
   const custom = useCustomRates();
   const categories = useCategories();
-  const { currenciesInUse } = useCurrencyOptions();
+  const { currenciesInUse } = useFormOptions();
   const appSettings = useAppSettings();
   // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
   const rateCurrencies = [
