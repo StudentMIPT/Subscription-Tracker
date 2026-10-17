@@ -27,6 +27,7 @@ import {
   parseAmount,
   parseDateString,
   presetFor,
+  stopsPaying,
   suggest,
   toDateString,
   type BillingPreset,
@@ -52,6 +53,8 @@ type FormValues = {
   startDate: string;
   category: string;
   status: SubscriptionStatus;
+  /** When a pause or cancel takes effect; only used for those statuses. */
+  statusSince: string;
   paymentMethod: string;
   notes: string;
 };
@@ -73,6 +76,7 @@ export function initialFormValues(
       startDate: '',
       category: defaults.category,
       status: 'active',
+      statusSince: '',
       paymentMethod: '',
       notes: '',
     };
@@ -89,6 +93,7 @@ export function initialFormValues(
     startDate: input.startDate,
     category: input.category,
     status: input.status,
+    statusSince: input.statusSince,
     paymentMethod: input.paymentMethod,
     notes: input.notes,
   };
@@ -137,6 +142,7 @@ export function validateForm(
       category: values.category,
       paymentMethod: values.paymentMethod,
       status: values.status,
+      statusSince: stopsPaying(values.status) ? values.statusSince : '',
       notes: values.notes,
     },
   };
@@ -349,9 +355,31 @@ export function SubscriptionForm({
           <ChoiceChips
             options={STATUSES}
             value={values.status}
-            onChange={(status) => set('status', status)}
+            onChange={(status) =>
+              setValues((current) => ({
+                ...current,
+                status,
+                // Pausing or cancelling asks from when; default to today.
+                statusSince:
+                  stopsPaying(status) && !current.statusSince
+                    ? toDateString(new Date())
+                    : current.statusSince,
+              }))
+            }
             label={(status) => strings.statuses[status]}
           />
+          {stopsPaying(values.status) && (
+            <View style={styles.stackedField}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.form.statusSince(strings.statuses[values.status])}
+              </ThemedText>
+              <DateField
+                value={values.statusSince || toDateString(new Date())}
+                onChange={(date) => set('statusSince', date)}
+                accessibilityLabel={strings.form.statusSince(strings.statuses[values.status])}
+              />
+            </View>
+          )}
         </Field>
 
         <Field label={strings.form.paymentMethod}>
@@ -384,7 +412,15 @@ export function SubscriptionForm({
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+export function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.field}>
       <View style={styles.stackedField}>
@@ -447,7 +483,7 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-function Input({ style, ...props }: TextInputProps) {
+export function Input({ style, ...props }: TextInputProps) {
   const theme = useTheme();
   return (
     <TextInput
@@ -458,7 +494,7 @@ function Input({ style, ...props }: TextInputProps) {
   );
 }
 
-function HeaderButton({
+export function HeaderButton({
   label,
   onPress,
   color,

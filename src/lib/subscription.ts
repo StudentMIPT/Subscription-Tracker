@@ -48,11 +48,42 @@ export type Subscription = {
   category: string;
   paymentMethod: string;
   status: SubscriptionStatus;
+  /**
+   * For paused and cancelled: the day it stops being paid, `YYYY-MM-DD`. A future date means it is
+   * still paid until then. Empty when unknown or not paused or cancelled.
+   */
+  statusSince: string;
+  /** The day the current plan and price started, or empty when it is the original one. */
+  planSince: string;
   notes: string;
   archived: boolean;
 };
 
-export type SubscriptionInput = Omit<Subscription, 'id' | 'archived'>;
+export type SubscriptionInput = Omit<Subscription, 'id' | 'archived' | 'planSince'>;
+
+/** Paused and cancelled stop payments; a future `statusSince` means not yet. */
+export function stopsPaying(status: SubscriptionStatus): boolean {
+  return status === 'paused' || status === 'cancelled';
+}
+
+/** The day payments stop, if the subscription is paused or cancelled with a known date. */
+export function paidUntil(sub: Pick<Subscription, 'status' | 'statusSince'>): Date | null {
+  return stopsPaying(sub.status) ? parseDateString(sub.statusSince) : null;
+}
+
+/** The status that applies on `day`: a pause or cancel dated later still counts as active. */
+export function statusOn(
+  sub: Pick<Subscription, 'status' | 'statusSince'>,
+  day: Date,
+): SubscriptionStatus {
+  const until = paidUntil(sub);
+  if (until && until > startOfDay(day)) return 'active';
+  return sub.status;
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
 export function presetFor(count: number, unit: BillingUnit): BillingPreset {
   for (const [preset, value] of Object.entries(BILLING_PRESETS)) {
@@ -181,17 +212,17 @@ export function sortForList(subs: Subscription[], today: Date): Subscription[] {
   const key = (s: Subscription) => upcomingChargeDate(s, today)?.getTime() ?? Infinity;
   return [...subs].sort(
     (a, b) =>
-      STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+      STATUS_ORDER[statusOn(a, today)] - STATUS_ORDER[statusOn(b, today)] ||
       key(a) - key(b) ||
       a.name.localeCompare(b.name),
   );
 }
 
 /** Sum of monthly costs of subscriptions that are being paid for right now. */
-export function monthlyTotalMinor(subs: Subscription[]): number {
+export function monthlyTotalMinor(subs: Subscription[], today = new Date()): number {
   return Math.round(
     subs
-      .filter((s) => !s.archived && s.status === 'active')
+      .filter((s) => !s.archived && statusOn(s, today) === 'active')
       .reduce((sum, s) => sum + monthlyCostMinor(s), 0),
   );
 }
@@ -233,30 +264,79 @@ export function activePaymentMethods(subs: Subscription[]): string[] {
 
 // ---------- Spending ----------
 
-/**
- * How many charges fell on or after `startDate` and on or before `today`, following the billing
- * schedule through `nextChargeDate` in both directions. Null when there is no valid start date.
- * Uses today's price and period for every charge, so it is an estimate until plan history exists.
- */
-export function chargesSinceStart(
-  sub: Pick<Subscription, 'startDate' | 'nextChargeDate' | 'billingCount' | 'billingUnit'>,
-  today: Date,
-): number | null {
-  const start = parseDateString(sub.startDate);
-  const anchor = parseDateString(sub.nextChargeDate);
-  if (!start || !anchor || sub.billingCount < 1) return null;
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (start > end) return 0;
+type Schedule = Pick<Subscription, 'nextChargeDate' | 'billingCount' | 'billingUnit'>;
 
-  const at = (k: number) => addInterval(anchor, k * sub.billingCount, sub.billingUnit);
-  // Walk back to the first charge on or after the start, then forward until after today.
+/**
+ * Charges on the schedule through `nextChargeDate` (followed in both directions) that fall on or
+ * after `from` and before `until`.
+ */
+export function chargesBetween(schedule: Schedule, from: Date, until: Date): number {
+  const anchor = parseDateString(schedule.nextChargeDate);
+  if (!anchor || schedule.billingCount < 1 || from >= until) return 0;
+  const at = (k: number) => addInterval(anchor, k * schedule.billingCount, schedule.billingUnit);
+  // Walk back to the first charge on or after `from`, then forward until `until`.
   let k = 0;
-  while (at(k) > start) k -= 1;
-  while (at(k) < start) k += 1;
+  while (at(k) > from) k -= 1;
+  while (at(k) < from) k += 1;
   let count = 0;
-  while (at(k) <= end) {
+  while (at(k) < until) {
     count += 1;
     k += 1;
   }
   return count;
+}
+
+/** A plan the subscription had before a Change plan, with the days it applied. */
+export type PastPlan = Schedule & {
+  plan: string;
+  amountMinor: number;
+  currency: string;
+  /** `YYYY-MM-DD`, or empty when it ran from the subscription's start. */
+  startsOn: string;
+  /** `YYYY-MM-DD`, the first day of the next plan. */
+  endsOn: string;
+};
+
+export type Spending = { currency: string; amountMinor: number; charges: number };
+
+/**
+ * What was paid from the start date up to today: each past plan over its own dates, then the
+ * current plan from `planSince`, stopping at a pause or cancel date. Grouped by currency.
+ * Null when the start date is unknown.
+ */
+export function totalSpent(
+  sub: Subscription,
+  pastPlans: PastPlan[],
+  today: Date,
+): Spending[] | null {
+  const start = parseDateString(sub.startDate);
+  if (!start) return null;
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const stop = paidUntil(sub);
+  const end = stop && stop < tomorrow ? stop : tomorrow;
+
+  const totals = new Map<string, Spending>();
+  const add = (
+    plan: Schedule & { amountMinor: number; currency: string },
+    from: Date,
+    until: Date,
+  ) => {
+    const charges = chargesBetween(plan, from < start ? start : from, until < end ? until : end);
+    if (charges === 0) return;
+    const total = totals.get(plan.currency) ?? {
+      currency: plan.currency,
+      amountMinor: 0,
+      charges: 0,
+    };
+    total.amountMinor += charges * plan.amountMinor;
+    total.charges += charges;
+    totals.set(plan.currency, total);
+  };
+
+  for (const past of pastPlans) {
+    const ends = parseDateString(past.endsOn);
+    if (ends) add(past, parseDateString(past.startsOn) ?? start, ends);
+  }
+  add(sub, parseDateString(sub.planSince) ?? start, end);
+  return [...totals.values()];
 }

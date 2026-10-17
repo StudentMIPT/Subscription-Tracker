@@ -4,7 +4,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -81,6 +81,34 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     // Optional `YYYY-MM-DD` the subscription started; empty when unknown.
     await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN start_date TEXT NOT NULL DEFAULT ''`);
     version = 5;
+  }
+
+  if (version === 5) {
+    // Subscription history: when a pause or cancel takes effect, past plans, and a change log.
+    await db.execAsync(`
+      ALTER TABLE subscriptions ADD COLUMN status_since TEXT NOT NULL DEFAULT '';
+      ALTER TABLE subscriptions ADD COLUMN plan_since TEXT NOT NULL DEFAULT '';
+      CREATE TABLE past_plans (
+        id INTEGER PRIMARY KEY NOT NULL,
+        subscription_id INTEGER NOT NULL REFERENCES subscriptions (id) ON DELETE CASCADE,
+        plan TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        billing_count INTEGER NOT NULL,
+        billing_unit TEXT NOT NULL,
+        next_charge_date TEXT NOT NULL,
+        starts_on TEXT NOT NULL,
+        ends_on TEXT NOT NULL
+      );
+      CREATE TABLE subscription_events (
+        id INTEGER PRIMARY KEY NOT NULL,
+        subscription_id INTEGER NOT NULL REFERENCES subscriptions (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        details TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `);
+    version = 6;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

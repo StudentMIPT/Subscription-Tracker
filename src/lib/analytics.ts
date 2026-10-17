@@ -2,6 +2,8 @@
 import {
   addInterval,
   monthlyCostMinor,
+  paidUntil,
+  statusOn,
   upcomingChargeDate,
   type Subscription,
 } from '@/lib/subscription';
@@ -9,8 +11,8 @@ import {
 export type CategoryTotal = { category: string; monthlyMinor: number };
 export type MonthTotal = { month: Date; totalMinor: number };
 
-function paying(subs: Subscription[]): Subscription[] {
-  return subs.filter((s) => !s.archived && s.status === 'active');
+function paying(subs: Subscription[], today = new Date()): Subscription[] {
+  return subs.filter((s) => !s.archived && statusOn(s, today) === 'active');
 }
 
 /** Monthly cost per category, biggest first. */
@@ -42,12 +44,14 @@ export function upcomingByMonth(subs: Subscription[], today: Date, months = 6): 
   }));
   const end = new Date(today.getFullYear(), today.getMonth() + months, 1);
 
-  for (const sub of paying(subs)) {
+  for (const sub of paying(subs, today)) {
     const first = upcomingChargeDate(sub, today);
     if (!first) continue;
+    // A pause or cancel dated ahead stops the charges from that day.
+    const stop = paidUntil(sub);
     for (let i = 0; ; i += 1) {
       const charge = addInterval(first, i * sub.billingCount, sub.billingUnit);
-      if (charge >= end) break;
+      if (charge >= end || (stop && charge >= stop)) break;
       const index =
         (charge.getFullYear() - today.getFullYear()) * 12 + charge.getMonth() - today.getMonth();
       result[index].totalMinor += sub.amountMinor;

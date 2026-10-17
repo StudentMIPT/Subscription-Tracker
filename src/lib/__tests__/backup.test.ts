@@ -16,6 +16,8 @@ function sub(overrides: Partial<Subscription>): Subscription {
     category: 'Video',
     paymentMethod: '',
     status: 'active',
+    statusSince: '',
+    planSince: '',
     notes: '',
     archived: false,
     ...overrides,
@@ -60,7 +62,7 @@ describe('subscriptions CSV', () => {
     ];
     const { items, errors } = subscriptionsFromCsv(subscriptionsToCsv(subs), 'Other');
     expect(errors).toEqual([]);
-    expect(items).toEqual(subs.map(({ id: _id, ...rest }) => rest));
+    expect(items).toEqual(subs.map(({ id: _id, planSince: _planSince, ...rest }) => rest));
   });
 
   it('fills in defaults for optional columns, in any order', () => {
@@ -81,6 +83,7 @@ describe('subscriptions CSV', () => {
         category: 'Other',
         paymentMethod: '',
         status: 'active',
+        statusSince: '',
         notes: '',
         archived: false,
       },

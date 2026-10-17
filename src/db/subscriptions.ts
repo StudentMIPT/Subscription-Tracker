@@ -1,12 +1,21 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ImportedSubscription } from '@/lib/backup';
+import {
+  editEvent,
+  planSnapshot,
+  type HistoryEntry,
+  type HistoryEvent,
+  type NewPlan,
+} from '@/lib/history';
 import type { Rates } from '@/lib/currency';
-import type {
-  BillingUnit,
-  Subscription,
-  SubscriptionInput,
-  SubscriptionStatus,
+import {
+  stopsPaying,
+  type BillingUnit,
+  type PastPlan,
+  type Subscription,
+  type SubscriptionInput,
+  type SubscriptionStatus,
 } from '@/lib/subscription';
 
 type SubscriptionRow = {
@@ -22,12 +31,14 @@ type SubscriptionRow = {
   category: string;
   payment_method: string;
   status: SubscriptionStatus;
+  status_since: string;
+  plan_since: string;
   notes: string;
   archived: number;
 };
 
 const COLUMNS = `id, name, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date, start_date,
-  category, payment_method, status, notes, archived`;
+  category, payment_method, status, status_since, plan_since, notes, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
   return {
@@ -43,6 +54,8 @@ function fromRow(row: SubscriptionRow): Subscription {
     category: row.category,
     paymentMethod: row.payment_method,
     status: row.status,
+    statusSince: row.status_since,
+    planSince: row.plan_since,
     notes: row.notes,
     archived: row.archived === 1,
   };
@@ -62,6 +75,7 @@ function toParams(input: SubscriptionInput) {
     input.notes.trim(),
     input.plan.trim(),
     input.startDate,
+    stopsPaying(input.status) ? input.statusSince : '',
   ];
 }
 
@@ -101,10 +115,11 @@ export async function createSubscription(
 ): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-      next_charge_date, category, payment_method, status, notes, plan, start_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      next_charge_date, category, payment_method, status, notes, plan, start_date, status_since)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
+  await addEvent(db, result.lastInsertRowId, { kind: 'created' });
   notifyChanged();
   return result.lastInsertRowId;
 }
@@ -114,14 +129,121 @@ export async function updateSubscription(
   id: number,
   input: SubscriptionInput,
 ): Promise<void> {
+  const before = await getSubscription(db, id);
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
-      notes = ?, plan = ?, start_date = ?, updated_at = datetime('now')
+      notes = ?, plan = ?, start_date = ?, status_since = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
+  if (before) {
+    const event = editEvent(before, input, new Date());
+    if (event) await addEvent(db, id, event);
+  }
   notifyChanged();
+}
+
+/**
+ * Moves the current plan into the past and continues with `next` from `startsOn`, which is also
+ * the first charge on the new plan.
+ */
+export async function changePlan(
+  db: SQLiteDatabase,
+  id: number,
+  next: NewPlan,
+  startsOn: string,
+): Promise<void> {
+  const current = await getSubscription(db, id);
+  if (!current) return;
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO past_plans (subscription_id, plan, amount_minor, currency, billing_count,
+        billing_unit, next_charge_date, starts_on, ends_on)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      current.plan,
+      current.amountMinor,
+      current.currency,
+      current.billingCount,
+      current.billingUnit,
+      current.nextChargeDate,
+      current.planSince,
+      startsOn,
+    );
+    await db.runAsync(
+      `UPDATE subscriptions SET plan = ?, amount_minor = ?, currency = ?, billing_count = ?,
+        billing_unit = ?, next_charge_date = ?, plan_since = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+      next.plan.trim(),
+      next.amountMinor,
+      next.currency,
+      next.billingCount,
+      next.billingUnit,
+      startsOn,
+      startsOn,
+      id,
+    );
+    await addEvent(db, id, {
+      kind: 'planChanged',
+      date: startsOn,
+      from: planSnapshot(current),
+      to: { ...next, plan: next.plan.trim() },
+    });
+  });
+  notifyChanged();
+}
+
+export async function listPastPlans(db: SQLiteDatabase, id: number): Promise<PastPlan[]> {
+  const rows = await db.getAllAsync<{
+    plan: string;
+    amount_minor: number;
+    currency: string;
+    billing_count: number;
+    billing_unit: BillingUnit;
+    next_charge_date: string;
+    starts_on: string;
+    ends_on: string;
+  }>(
+    `SELECT plan, amount_minor, currency, billing_count, billing_unit, next_charge_date,
+      starts_on, ends_on FROM past_plans WHERE subscription_id = ? ORDER BY ends_on DESC, id DESC`,
+    id,
+  );
+  return rows.map((row) => ({
+    plan: row.plan,
+    amountMinor: row.amount_minor,
+    currency: row.currency,
+    billingCount: row.billing_count,
+    billingUnit: row.billing_unit,
+    nextChargeDate: row.next_charge_date,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+  }));
+}
+
+/** Everything that happened to a subscription, newest first. */
+export async function listEvents(db: SQLiteDatabase, id: number): Promise<HistoryEntry[]> {
+  const rows = await db.getAllAsync<{ id: number; details: string; created_at: string }>(
+    `SELECT id, details, created_at FROM subscription_events
+     WHERE subscription_id = ? ORDER BY created_at DESC, id DESC`,
+    id,
+  );
+  return rows.flatMap((row) => {
+    try {
+      return [{ id: row.id, at: row.created_at, event: JSON.parse(row.details) as HistoryEvent }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+async function addEvent(db: SQLiteDatabase, id: number, event: HistoryEvent): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO subscription_events (subscription_id, kind, details) VALUES (?, ?, ?)',
+    id,
+    event.kind,
+    JSON.stringify(event),
+  );
 }
 
 export async function setSubscriptionArchived(
@@ -134,10 +256,14 @@ export async function setSubscriptionArchived(
     archived ? 1 : 0,
     id,
   );
+  await addEvent(db, id, { kind: archived ? 'archived' : 'unarchived' });
   notifyChanged();
 }
 
 export async function deleteSubscription(db: SQLiteDatabase, id: number): Promise<void> {
+  // Foreign keys are off by default in SQLite, so remove the history explicitly.
+  await db.runAsync('DELETE FROM past_plans WHERE subscription_id = ?', id);
+  await db.runAsync('DELETE FROM subscription_events WHERE subscription_id = ?', id);
   await db.runAsync('DELETE FROM subscriptions WHERE id = ?', id);
   notifyChanged();
 }
@@ -163,8 +289,9 @@ export async function importSubscriptions(
       );
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-          next_charge_date, category, payment_method, status, notes, plan, start_date, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          next_charge_date, category, payment_method, status, notes, plan, start_date,
+          status_since, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }

@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 
 
 import { EmptyState } from '@/components/empty-state';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
+import { HistoryList, PlanHistory, TotalSpent } from '@/components/subscription-history';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -12,16 +13,15 @@ import {
   setSubscriptionArchived,
   updateSubscription,
 } from '@/db/subscriptions';
-import { useCategories, useFormOptions, useSubscription } from '@/hooks/use-subscriptions';
+import {
+  useCategories,
+  useFormOptions,
+  useHistory,
+  useSubscription,
+} from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import {
-  chargesSinceStart,
-  formatMoney,
-  parseDateString,
-  toDateString,
-  upcomingChargeDate,
-} from '@/lib/subscription';
+import { toDateString, totalSpent, upcomingChargeDate } from '@/lib/subscription';
 
 export default function EditSubscriptionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +31,7 @@ export default function EditSubscriptionScreen() {
   const subscription = useSubscription(subscriptionId);
   const categories = useCategories();
   const formOptions = useFormOptions();
+  const { pastPlans, events } = useHistory(subscriptionId);
 
   if (subscription === undefined || categories.length === 0) {
     return (
@@ -68,11 +69,12 @@ export default function EditSubscriptionScreen() {
 
   // Show the next charge that is still ahead, not a date that has already passed.
   const nextCharge = upcomingChargeDate(subscription, new Date());
-  const charges = chargesSinceStart(subscription, new Date());
-  const startedOn = parseDateString(subscription.startDate);
+  const spending = totalSpent(subscription, pastPlans, new Date());
 
   return (
     <SubscriptionForm
+      // A plan change replaces price and billing, so start the form over with the new values.
+      key={`${subscription.planSince}-${pastPlans.length}`}
       title={strings.form.editTitle}
       initialValues={initialFormValues(
         {
@@ -90,27 +92,24 @@ export default function EditSubscriptionScreen() {
       }}
       footer={
         <View style={styles.actions}>
-          {charges !== null && startedOn && (
-            <View style={[styles.spent, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                {strings.form.spentTitle}
-              </ThemedText>
-              <ThemedText>
-                {strings.form.spent(
-                  formatMoney(charges * subscription.amountMinor, subscription.currency),
-                  charges,
-                  startedOn.toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  }),
-                )}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {strings.form.spentHint}
-              </ThemedText>
-            </View>
-          )}
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/subscription/change-plan',
+                params: { id: String(subscriptionId) },
+              })
+            }
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.action,
+              { backgroundColor: theme.backgroundElement },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText style={{ color: theme.tint }}>{strings.changePlan.button}</ThemedText>
+          </Pressable>
+          {spending && <TotalSpent spending={spending} since={subscription.startDate} />}
+          <PlanHistory pastPlans={pastPlans} />
+          <HistoryList entries={events} />
           <Pressable
             onPress={archive}
             accessibilityRole="button"
@@ -147,11 +146,6 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: Spacing.two,
-  },
-  spent: {
-    gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
   action: {
     alignItems: 'center',
