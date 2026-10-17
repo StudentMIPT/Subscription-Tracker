@@ -53,6 +53,8 @@ export const strings = {
       `${amount} in ${charges === 1 ? '1 charge' : `${charges} charges`} since ${since}.`,
     spentHint: 'Counted from the billing schedule and the price of each plan.',
     category: 'Category',
+    subcategory: 'Subcategory',
+    noSubcategory: 'None',
     status: 'Status',
     paymentMethod: 'Payment method',
     paymentMethodPlaceholder: 'Visa •• 4242',
@@ -70,6 +72,29 @@ export const strings = {
       count: 'Enter a whole number from 1 to 999.',
       date: 'Pick a date.',
     },
+  },
+  categories: {
+    title: 'Categories',
+    hint: 'Each subscription has a category and, optionally, one of its subcategories. Tap a category to see and edit its subcategories.',
+    addCategory: 'Add category',
+    addSubcategory: '+ Add subcategory',
+    newCategory: 'New category',
+    newSubcategory: 'New subcategory',
+    nameLabel: 'Name',
+    rename: (name: string) => `Rename ${name}`,
+    delete: 'Delete',
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteMessage: (used: number, moveTo: string) =>
+      used === 0
+        ? 'No subscription uses it. Its subcategories are deleted too.'
+        : `${used === 1 ? '1 subscription moves' : `${used} subscriptions move`} to ${moveTo}. Its subcategories are deleted too.`,
+    deleteSubMessage: (used: number) =>
+      used === 0
+        ? 'No subscription uses it.'
+        : `${used === 1 ? '1 subscription keeps' : `${used} subscriptions keep`} the category without a subcategory.`,
+    taken: (name: string) => `${name} already exists here.`,
+    subcategoryCount: (n: number) =>
+      n === 0 ? 'No subcategories' : n === 1 ? '1 subcategory' : `${n} subcategories`,
   },
   changePlan: {
     button: 'Change plan',

@@ -107,7 +107,10 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
-        categories={['Video', 'Music']}
+        categories={[
+          { name: 'Video', subcategories: [] },
+          { name: 'Music', subcategories: [] },
+        ]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
       />,
@@ -125,7 +128,7 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
-        categories={['Video']}
+        categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
       />,
@@ -142,7 +145,7 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
-        categories={['Video']}
+        categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
         currenciesInUse={['JPY']}
@@ -161,7 +164,7 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, { ...defaults, currency: 'GEL' })}
-        categories={['Video']}
+        categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
         favouriteCurrencies={['RUB', 'EUR']}
@@ -180,7 +183,10 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
-        categories={['Video', 'Music']}
+        categories={[
+          { name: 'Video', subcategories: [] },
+          { name: 'Entertainment', subcategories: ['Video', 'Music'] },
+        ]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
       />,
@@ -189,6 +195,7 @@ describe('SubscriptionForm', () => {
     await fireEvent.changeText(screen.getByLabelText('Name'), 'spot');
     await fireEvent.press(screen.getByLabelText('Use Spotify'));
     expect(screen.getByLabelText('Name').props.value).toBe('Spotify');
+    expect(screen.getByRole('radio', { name: 'Entertainment' })).toBeSelected();
     expect(screen.getByRole('radio', { name: 'Music' })).toBeSelected();
   });
 
@@ -197,7 +204,7 @@ describe('SubscriptionForm', () => {
       <SubscriptionForm
         title="New subscription"
         initialValues={initialFormValues(null, defaults)}
-        categories={['Video']}
+        categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
         paymentMethods={['Visa 1111', 'Mir 2222']}

@@ -16,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { KNOWN_SERVICES } from '@/constants/known-services';
+import type { CategoryNode } from '@/db/categories';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
@@ -59,6 +60,8 @@ type FormValues = {
   /** When you first paid; the schedule is counted from here. */
   startDate: string;
   category: string;
+  /** Empty for none. */
+  subcategory: string;
   status: SubscriptionStatus;
   /** When a pause or cancel takes effect; only used for those statuses. */
   statusSince: string;
@@ -82,6 +85,7 @@ export function initialFormValues(
       nextChargeDate: defaults.nextChargeDate,
       startDate: defaults.nextChargeDate,
       category: defaults.category,
+      subcategory: '',
       status: 'active',
       statusSince: '',
       paymentMethod: '',
@@ -100,6 +104,7 @@ export function initialFormValues(
     // Older subscriptions have no start date: start from the last charge on their schedule.
     startDate: input.startDate || lastChargeOnOrBefore(input, new Date()),
     category: input.category,
+    subcategory: input.subcategory,
     status: input.status,
     statusSince: input.statusSince,
     paymentMethod: input.paymentMethod,
@@ -161,6 +166,7 @@ export function validateForm(
       nextChargeDate: scheduleAnchor(values, initial),
       startDate: values.startDate,
       category: values.category,
+      subcategory: values.subcategory,
       paymentMethod: values.paymentMethod,
       status: values.status,
       statusSince: stopsPaying(values.status) ? values.statusSince : '',
@@ -172,7 +178,7 @@ export function validateForm(
 type SubscriptionFormProps = {
   title: string;
   initialValues: FormValues;
-  categories: string[];
+  categories: CategoryNode[];
   onSubmit: (input: SubscriptionInput) => Promise<void>;
   onCancel: () => void;
   /** Listed first in the currency picker, in this order. */
@@ -208,9 +214,19 @@ export function SubscriptionForm({
     setValues((current) => ({ ...current, [key]: value }));
 
   // Keep a category that was removed from the list selectable when editing.
-  const categoryOptions = categories.includes(values.category)
-    ? categories
-    : [...categories, values.category];
+  const categoryNames = categories.map((c) => c.name);
+  const categoryOptions = categoryNames.includes(values.category)
+    ? categoryNames
+    : [...categoryNames, values.category];
+  // Same for a subcategory; '' stands for none.
+  const subcategories = categories.find((c) => c.name === values.category)?.subcategories ?? [];
+  const subcategoryOptions = [
+    '',
+    ...subcategories,
+    ...(values.subcategory && !subcategories.includes(values.subcategory)
+      ? [values.subcategory]
+      : []),
+  ];
 
   const serviceSuggestions = suggest(
     KNOWN_SERVICES.map((service) => service.name),
@@ -218,11 +234,14 @@ export function SubscriptionForm({
   );
   const pickService = (name: string) => {
     const service = KNOWN_SERVICES.find((s) => s.name === name);
+    const group = service && categories.find((c) => c.name === service.category);
     setValues((current) => ({
       ...current,
       name,
-      category:
-        service && categories.includes(service.category) ? service.category : current.category,
+      ...(group && {
+        category: group.name,
+        subcategory: group.subcategories.includes(service.subcategory) ? service.subcategory : '',
+      }),
     }));
   };
   const paymentSuggestions = values.paymentMethod.trim()
@@ -410,9 +429,26 @@ export function SubscriptionForm({
           <ChoiceChips
             options={categoryOptions}
             value={values.category}
-            onChange={(category) => set('category', category)}
+            onChange={(category) =>
+              setValues((current) => ({
+                ...current,
+                category,
+                subcategory: category === current.category ? current.subcategory : '',
+              }))
+            }
           />
         </Field>
+
+        {subcategoryOptions.length > 1 && (
+          <Field label={strings.form.subcategory}>
+            <ChoiceChips
+              options={subcategoryOptions}
+              value={values.subcategory}
+              onChange={(subcategory) => set('subcategory', subcategory)}
+              label={(option) => option || strings.form.noSubcategory}
+            />
+          </Field>
+        )}
 
         <Field label={strings.form.paymentMethod}>
           <Input

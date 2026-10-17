@@ -5,13 +5,13 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { ThemedView } from '@/components/themed-view';
 import { createSubscription } from '@/db/subscriptions';
-import { useAppSettings, useCategories, useFormOptions } from '@/hooks/use-subscriptions';
+import { useAppSettings, useCategoryTree, useFormOptions } from '@/hooks/use-subscriptions';
 import { strings } from '@/i18n/en';
 import { toDateString } from '@/lib/subscription';
 
 export default function NewSubscriptionScreen() {
   const db = useSQLiteContext();
-  const categories = useCategories();
+  const categories = useCategoryTree();
   const formOptions = useFormOptions();
   const settings = useAppSettings();
 
@@ -28,7 +28,7 @@ export default function NewSubscriptionScreen() {
       title={strings.form.newTitle}
       initialValues={initialFormValues(null, {
         nextChargeDate: toDateString(new Date()),
-        category: categories[0],
+        category: categories[0].name,
         currency: settings.defaultCurrency,
       })}
       categories={categories}

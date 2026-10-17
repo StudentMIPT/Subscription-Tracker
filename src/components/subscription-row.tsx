@@ -45,7 +45,7 @@ export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRo
   const theme = useTheme();
   const inactive = statusOn(subscription, today) !== 'active' && subscription.status !== 'trial';
   const details = [
-    subscription.category,
+    subscription.subcategory || subscription.category,
     describeBilling(subscription.billingCount, subscription.billingUnit),
   ];
   if (subscription.plan) details.unshift(subscription.plan);
