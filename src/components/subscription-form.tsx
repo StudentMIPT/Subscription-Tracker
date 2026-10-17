@@ -52,13 +52,13 @@ type FormValues = {
 
 export function initialFormValues(
   input: SubscriptionInput | null,
-  defaults: { nextChargeDate: string; category: string },
+  defaults: { nextChargeDate: string; category: string; currency?: string },
 ): FormValues {
   if (!input) {
     return {
       name: '',
       price: '',
-      currency: BASE_CURRENCY,
+      currency: defaults.currency ?? BASE_CURRENCY,
       preset: 'monthly',
       customCount: '1',
       customUnit: 'month',
@@ -133,7 +133,9 @@ type SubscriptionFormProps = {
   categories: string[];
   onSubmit: (input: SubscriptionInput) => Promise<void>;
   onCancel: () => void;
-  /** Currencies other subscriptions use, listed first in the currency picker. */
+  /** Listed first in the currency picker, in this order. */
+  favouriteCurrencies?: readonly string[];
+  /** Currencies other subscriptions use, listed after the favourites. */
   currenciesInUse?: readonly string[];
   /** Whether totals can convert a currency; the picker flags the ones they can't. */
   hasRate?: (currency: string) => boolean;
@@ -147,6 +149,7 @@ export function SubscriptionForm({
   categories,
   onSubmit,
   onCancel,
+  favouriteCurrencies,
   currenciesInUse,
   hasRate,
   footer,
@@ -226,6 +229,7 @@ export function SubscriptionForm({
           <CurrencyPicker
             value={values.currency}
             onChange={(currency) => set('currency', currency)}
+            favourites={favouriteCurrencies}
             inUse={currenciesInUse}
             hasRate={hasRate}
           />

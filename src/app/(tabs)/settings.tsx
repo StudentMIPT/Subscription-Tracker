@@ -4,12 +4,18 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { pickCsv, shareCsv } from '@/backup/files';
+import { CurrencySettings } from '@/components/currency-settings';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
-import { useCategories, useCurrencyOptions, useCustomRates } from '@/hooks/use-subscriptions';
+import {
+  useAppSettings,
+  useCategories,
+  useCurrencyOptions,
+  useCustomRates,
+} from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
@@ -127,6 +133,7 @@ export default function SettingsScreen() {
   const custom = useCustomRates();
   const categories = useCategories();
   const { currenciesInUse } = useCurrencyOptions();
+  const appSettings = useAppSettings();
   // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
   const rateCurrencies = [
     ...new Set([...Object.keys(DEFAULT_RATES), ...currenciesInUse, ...Object.keys(custom ?? {})]),
@@ -197,6 +204,10 @@ export default function SettingsScreen() {
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets>
           <ThemedText type="subtitle">{strings.settings.title}</ThemedText>
+
+          <Section title={strings.settings.currencies} hint={strings.settings.currenciesHint}>
+            {appSettings && <CurrencySettings settings={appSettings} />}
+          </Section>
 
           <Section title={strings.settings.backup} hint={strings.settings.backupHint}>
             <Button

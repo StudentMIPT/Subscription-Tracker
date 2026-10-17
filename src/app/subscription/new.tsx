@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { ThemedView } from '@/components/themed-view';
 import { createSubscription } from '@/db/subscriptions';
-import { useCategories, useCurrencyOptions } from '@/hooks/use-subscriptions';
+import { useAppSettings, useCategories, useCurrencyOptions } from '@/hooks/use-subscriptions';
 import { strings } from '@/i18n/en';
 import { toDateString } from '@/lib/subscription';
 
@@ -13,8 +13,9 @@ export default function NewSubscriptionScreen() {
   const db = useSQLiteContext();
   const categories = useCategories();
   const currencyOptions = useCurrencyOptions();
+  const settings = useAppSettings();
 
-  if (categories.length === 0) {
+  if (categories.length === 0 || !settings) {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator />
@@ -28,6 +29,7 @@ export default function NewSubscriptionScreen() {
       initialValues={initialFormValues(null, {
         nextChargeDate: toDateString(new Date()),
         category: categories[0],
+        currency: settings.defaultCurrency,
       })}
       categories={categories}
       {...currencyOptions}

@@ -84,6 +84,16 @@ export const strings = {
   },
   settings: {
     title: 'Settings',
+    currencies: 'Currencies',
+    currenciesHint:
+      'New subscriptions start in the default currency. Favourites are listed first, in this order, whenever you pick a currency.',
+    defaultCurrency: 'Default currency',
+    favourites: 'Favourite currencies',
+    noFavourites: 'No favourites yet.',
+    addFavourite: 'Add favourite',
+    moveUp: (currency: string) => `Move ${currency} up`,
+    moveDown: (currency: string) => `Move ${currency} down`,
+    removeFavourite: (currency: string) => `Remove ${currency} from favourites`,
     rates: 'Exchange rates',
     ratesHint: (base: string) =>
       `Totals and analytics are in ${base}. Prices in other currencies are converted with these rates. They don't update on their own, so edit any that are off. Currencies your subscriptions use without a rate are listed here too.`,
