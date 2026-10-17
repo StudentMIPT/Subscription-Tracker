@@ -8,6 +8,7 @@ import { HistoryList, PlanHistory, TotalSpent } from '@/components/subscription-
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { rememberPaymentMethod } from '@/db/payment-methods';
 import {
   deleteSubscription,
   setSubscriptionArchived,
@@ -88,6 +89,7 @@ export default function EditSubscriptionScreen() {
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await updateSubscription(db, subscriptionId, input);
+        await rememberPaymentMethod(db, input.paymentMethod);
         router.back();
       }}
       footer={

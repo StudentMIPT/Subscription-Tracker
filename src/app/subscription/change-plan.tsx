@@ -11,6 +11,7 @@ import { Field, HeaderButton, Input, Suggestions } from '@/components/subscripti
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { rememberPaymentMethod } from '@/db/payment-methods';
 import { changePlan } from '@/db/subscriptions';
 import { useFormOptions, useSubscription } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
@@ -96,6 +97,7 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
         { plan, amountMinor, currency, billingCount: count, billingUnit: unit, paymentMethod },
         startsOn,
       );
+      await rememberPaymentMethod(db, paymentMethod);
       router.back();
     } finally {
       setSaving(false);

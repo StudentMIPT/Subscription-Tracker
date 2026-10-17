@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { pickCsv, shareCsv } from '@/backup/files';
 import { CategorySettings } from '@/components/category-settings';
 import { CurrencySettings } from '@/components/currency-settings';
+import { PaymentMethodSettings } from '@/components/payment-method-settings';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
@@ -15,6 +16,7 @@ import {
   useAppSettings,
   useCategoryTree,
   useFormOptions,
+  usePaymentMethods,
   useCustomRates,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
@@ -135,6 +137,7 @@ export default function SettingsScreen() {
   const categories = useCategoryTree();
   const { currenciesInUse } = useFormOptions();
   const appSettings = useAppSettings();
+  const paymentMethods = usePaymentMethods();
   // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
   const rateCurrencies = [
     ...new Set([...Object.keys(DEFAULT_RATES), ...currenciesInUse, ...Object.keys(custom ?? {})]),
@@ -212,6 +215,10 @@ export default function SettingsScreen() {
 
           <Section title={strings.categories.title} hint={strings.categories.hint}>
             <CategorySettings tree={categories} />
+          </Section>
+
+          <Section title={strings.paymentMethods.title} hint={strings.paymentMethods.hint}>
+            <PaymentMethodSettings methods={paymentMethods} />
           </Section>
 
           <Section title={strings.settings.backup} hint={strings.settings.backupHint}>

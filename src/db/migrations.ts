@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -173,6 +173,29 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       ALTER TABLE category_tree RENAME TO categories;
     `);
     version = 8;
+  }
+
+  if (version === 8) {
+    // Saved payment methods with bank details. Subscriptions keep the method's name, so the
+    // methods already typed in become saved ones.
+    await db.execAsync(`
+      CREATE TABLE payment_methods (
+        id INTEGER PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL,
+        bank TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        last4 TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL
+      );
+      INSERT INTO payment_methods (name, type, sort_order)
+        SELECT name, 'card', ROW_NUMBER() OVER (ORDER BY name) FROM (
+          SELECT DISTINCT TRIM(payment_method) AS name FROM subscriptions
+          WHERE TRIM(payment_method) != ''
+        );
+    `);
+    version = 9;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

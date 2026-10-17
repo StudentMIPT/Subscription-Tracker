@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { ThemedView } from '@/components/themed-view';
 import { createSubscription } from '@/db/subscriptions';
+import { rememberPaymentMethod } from '@/db/payment-methods';
 import { useAppSettings, useCategoryTree, useFormOptions } from '@/hooks/use-subscriptions';
 import { strings } from '@/i18n/en';
 import { toDateString } from '@/lib/subscription';
@@ -36,6 +37,7 @@ export default function NewSubscriptionScreen() {
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await createSubscription(db, input);
+        await rememberPaymentMethod(db, input.paymentMethod);
         router.back();
       }}
     />
