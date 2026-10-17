@@ -10,10 +10,11 @@ import {
 } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
+import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BASE_CURRENCY, CURRENCIES } from '@/constants/currency';
+import { BASE_CURRENCY } from '@/constants/currency';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
@@ -132,6 +133,10 @@ type SubscriptionFormProps = {
   categories: string[];
   onSubmit: (input: SubscriptionInput) => Promise<void>;
   onCancel: () => void;
+  /** Currencies other subscriptions use, listed first in the currency picker. */
+  currenciesInUse?: readonly string[];
+  /** Whether totals can convert a currency; the picker flags the ones they can't. */
+  hasRate?: (currency: string) => boolean;
   /** Extra actions under the form, such as archive and delete. */
   footer?: ReactNode;
 };
@@ -142,6 +147,8 @@ export function SubscriptionForm({
   categories,
   onSubmit,
   onCancel,
+  currenciesInUse,
+  hasRate,
   footer,
 }: SubscriptionFormProps) {
   const theme = useTheme();
@@ -156,12 +163,6 @@ export function SubscriptionForm({
   const categoryOptions = categories.includes(values.category)
     ? categories
     : [...categories, values.category];
-  // Same for a currency that came from an import or an older version.
-  const currencyOptions: readonly string[] = (CURRENCIES as readonly string[]).includes(
-    values.currency,
-  )
-    ? CURRENCIES
-    : [...CURRENCIES, values.currency];
 
   async function save() {
     const result = validateForm(values);
@@ -222,10 +223,11 @@ export function SubscriptionForm({
         </Field>
 
         <Field label={strings.form.currency}>
-          <ChoiceChips
-            options={currencyOptions}
+          <CurrencyPicker
             value={values.currency}
             onChange={(currency) => set('currency', currency)}
+            inUse={currenciesInUse}
+            hasRate={hasRate}
           />
         </Field>
 

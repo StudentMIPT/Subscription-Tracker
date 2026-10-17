@@ -96,3 +96,14 @@ export function useCustomRates(): Rates | null {
 
   return custom;
 }
+
+/** What the currency picker needs: currencies already in use and which ones have a rate. */
+export function useCurrencyOptions(): {
+  currenciesInUse: string[];
+  hasRate: (currency: string) => boolean;
+} {
+  const subscriptions = useSubscriptions();
+  const rates = useRates();
+  const currenciesInUse = [...new Set((subscriptions ?? []).map((sub) => sub.currency))];
+  return { currenciesInUse, hasRate: (currency) => (rates[currency] ?? 0) > 0 };
+}

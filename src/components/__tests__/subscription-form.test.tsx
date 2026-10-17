@@ -80,7 +80,28 @@ describe('SubscriptionForm', () => {
       />,
     );
 
-    await fireEvent.press(screen.getByText('EUR'));
+    await fireEvent.press(screen.getByLabelText('Currency: USD US Dollar'));
+    await fireEvent.changeText(screen.getByLabelText('Search by code or name'), 'euro');
+    await fireEvent.press(screen.getByText('Euro'));
     expect(screen.getByText('Price (EUR)')).toBeOnTheScreen();
+  });
+
+  it('lists currencies in use first and flags ones without a rate', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={['Video']}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+        currenciesInUse={['JPY']}
+        hasRate={(currency) => currency !== 'JPY'}
+      />,
+    );
+
+    await fireEvent.press(screen.getByLabelText('Currency: USD US Dollar'));
+    expect(screen.getByText('Used by your subscriptions')).toBeOnTheScreen();
+    expect(screen.getByText('Japanese Yen')).toBeOnTheScreen();
+    expect(screen.getByText('no rate')).toBeOnTheScreen();
   });
 });

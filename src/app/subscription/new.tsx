@@ -5,13 +5,14 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { ThemedView } from '@/components/themed-view';
 import { createSubscription } from '@/db/subscriptions';
-import { useCategories } from '@/hooks/use-subscriptions';
+import { useCategories, useCurrencyOptions } from '@/hooks/use-subscriptions';
 import { strings } from '@/i18n/en';
 import { toDateString } from '@/lib/subscription';
 
 export default function NewSubscriptionScreen() {
   const db = useSQLiteContext();
   const categories = useCategories();
+  const currencyOptions = useCurrencyOptions();
 
   if (categories.length === 0) {
     return (
@@ -29,6 +30,7 @@ export default function NewSubscriptionScreen() {
         category: categories[0],
       })}
       categories={categories}
+      {...currencyOptions}
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await createSubscription(db, input);

@@ -99,8 +99,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
     const problem = (() => {
       if (!name) return strings.csv.name;
       if (amountMinor === null || amountMinor <= 0) return strings.csv.price(get('price'));
-      if (!(CURRENCIES as readonly string[]).includes(currency))
-        return strings.csv.currency(currency, CURRENCIES.join(', '));
+      if (!CURRENCIES.includes(currency)) return strings.csv.currency(currency);
       if (!/^\d+$/.test(countText) || billingCount < 1 || billingCount > 999)
         return strings.csv.count(countText);
       if (!BILLING_UNITS.includes(billingUnit))
