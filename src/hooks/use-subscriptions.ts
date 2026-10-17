@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
+import { getLiveRates } from '@/db/live-rates';
 import { listPaymentMethods } from '@/db/payment-methods';
 import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
@@ -14,6 +15,7 @@ import {
 } from '@/db/subscriptions';
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
+import type { LiveRates } from '@/lib/live-rates';
 import type { PaymentMethod } from '@/lib/payment-methods';
 import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
 
@@ -106,9 +108,29 @@ export function useCategoryTree(): CategoryNode[] {
   return tree;
 }
 
-/** Exchange rates (units per 1 USD): the defaults with the user's own rates on top. */
+/** Exchange rates (units per 1 USD): defaults, then downloaded rates, then the user's own. */
 export function useRates(): Rates {
-  return withDefaultRates(useCustomRates() ?? {});
+  const live = useLiveRates();
+  return withDefaultRates(useCustomRates() ?? {}, live?.rates);
+}
+
+/** The last downloaded rates, or `null` if there are none (or while loading). */
+export function useLiveRates(): LiveRates | null {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [live, setLive] = useState<LiveRates | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getLiveRates(db).then((value) => {
+      if (active) setLive(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return live;
 }
 
 /** Only the rates the user typed in, for the Settings screen. */

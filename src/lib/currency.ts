@@ -6,9 +6,9 @@ import type { Subscription } from '@/lib/subscription';
 /** Units of each currency per 1 unit of the base currency (USD). */
 export type Rates = Record<string, number>;
 
-/** Defaults with the user's own rates on top. */
-export function withDefaultRates(custom: Rates): Rates {
-  return { ...DEFAULT_RATES, ...custom, [BASE_CURRENCY]: 1 };
+/** Built-in defaults, then downloaded rates, then the user's own rates on top. */
+export function withDefaultRates(custom: Rates, live: Rates = {}): Rates {
+  return { ...DEFAULT_RATES, ...live, ...custom, [BASE_CURRENCY]: 1 };
 }
 
 /** Converts minor units of `currency` into minor units of the base currency. */

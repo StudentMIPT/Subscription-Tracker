@@ -3,11 +3,13 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { useColorScheme } from 'react-native';
 
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
+import { useLiveRateSync } from '@/hooks/use-live-rate-sync';
 import { useReminderSync } from '@/hooks/use-reminder-sync';
 
 /** Renders nothing; lives inside the database provider so it can read subscriptions. */
-function ReminderSync() {
+function BackgroundSync() {
   useReminderSync();
+  useLiveRateSync();
   return null;
 }
 
@@ -16,7 +18,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-        <ReminderSync />
+        <BackgroundSync />
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="subscription/new" options={{ presentation: 'modal' }} />

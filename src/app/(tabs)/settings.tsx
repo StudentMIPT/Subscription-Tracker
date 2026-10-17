@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
+import { refreshLiveRates } from '@/db/live-rates';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
 import {
   useAppSettings,
@@ -18,11 +19,13 @@ import {
   useFormOptions,
   usePaymentMethods,
   useCustomRates,
+  useLiveRates,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
 import { parseRate } from '@/lib/currency';
+import { LIVE_RATES_SOURCE, type LiveRates } from '@/lib/live-rates';
 import { toDateString } from '@/lib/subscription';
 
 /** How many unreadable rows the import summary lists before "and N more". */
@@ -43,10 +46,20 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   );
 }
 
-function RateRow({ currency, custom }: { currency: string; custom: number | undefined }) {
+function RateRow({
+  currency,
+  custom,
+  live,
+}: {
+  currency: string;
+  custom: number | undefined;
+  live: LiveRates | null;
+}) {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const fallback = DEFAULT_RATES[currency] as number | undefined;
+  const liveRate = live?.rates[currency];
+  // What applies when you haven't typed a rate: the downloaded one, else the built-in one.
+  const fallback = liveRate ?? (DEFAULT_RATES[currency] as number | undefined);
   const rate = custom ?? fallback;
   const [text, setText] = useState(rate === undefined ? '' : String(rate));
   const [error, setError] = useState(false);
@@ -75,9 +88,11 @@ function RateRow({ currency, custom }: { currency: string; custom: number | unde
           <ThemedText type="small" themeColor="textSecondary">
             {custom !== undefined
               ? strings.settings.rateCustom
-              : fallback !== undefined
-                ? strings.settings.rateDefault
-                : strings.settings.rateMissing}
+              : liveRate !== undefined && live
+                ? strings.settings.rateLive(LIVE_RATES_SOURCE, live.date)
+                : fallback !== undefined
+                  ? strings.settings.rateDefault
+                  : strings.settings.rateMissing}
           </ThemedText>
         </View>
         {custom !== undefined && fallback !== undefined && (
@@ -134,6 +149,9 @@ function Button({
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const custom = useCustomRates();
+  const live = useLiveRates();
+  const [ratesBusy, setRatesBusy] = useState(false);
+  const [ratesFailed, setRatesFailed] = useState(false);
   const categories = useCategoryTree();
   const { currenciesInUse } = useFormOptions();
   const appSettings = useAppSettings();
@@ -146,6 +164,18 @@ export default function SettingsScreen() {
     .sort();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string[]>([]);
+
+  async function updateRates() {
+    setRatesBusy(true);
+    setRatesFailed(false);
+    try {
+      await refreshLiveRates(db);
+    } catch {
+      setRatesFailed(true);
+    } finally {
+      setRatesBusy(false);
+    }
+  }
 
   async function exportCsv() {
     setBusy(true);
@@ -240,9 +270,27 @@ export default function SettingsScreen() {
           </Section>
 
           <Section title={strings.settings.rates} hint={strings.settings.ratesHint(BASE_CURRENCY)}>
+            <ThemedText type="small" accessibilityLiveRegion="polite">
+              {ratesFailed
+                ? strings.settings.liveRatesFailed
+                : live
+                  ? strings.settings.liveRatesFrom(LIVE_RATES_SOURCE, live.date)
+                  : strings.settings.liveRatesNone}
+            </ThemedText>
+            <Button
+              label={ratesBusy ? strings.settings.working : strings.settings.liveRatesUpdate}
+              onPress={updateRates}
+              disabled={ratesBusy}
+            />
             {custom &&
               rateCurrencies.map((currency) => (
-                <RateRow key={currency} currency={currency} custom={custom[currency]} />
+                <RateRow
+                  // Remount when new rates arrive so the field shows them.
+                  key={`${currency}-${live?.fetchedAt ?? ''}`}
+                  currency={currency}
+                  custom={custom[currency]}
+                  live={live}
+                />
               ))}
           </Section>
         </ScrollView>

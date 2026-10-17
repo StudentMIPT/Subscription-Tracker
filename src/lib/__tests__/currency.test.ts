@@ -26,6 +26,15 @@ describe('withDefaultRates', () => {
   it('puts the user rates over the defaults and pins USD to 1', () => {
     expect(withDefaultRates({ RUB: 95, USD: 3 })).toMatchObject({ RUB: 95, USD: 1, EUR: 0.86 });
   });
+
+  it('puts downloaded rates over the defaults and your own over both', () => {
+    expect(withDefaultRates({ RUB: 95 }, { RUB: 81, EUR: 0.9, AMD: 390 })).toMatchObject({
+      RUB: 95,
+      EUR: 0.9,
+      AMD: 390,
+      GBP: 0.75,
+    });
+  });
 });
 
 describe('inBaseCurrency', () => {

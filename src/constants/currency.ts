@@ -10,9 +10,8 @@ export const BASE_CURRENCY = 'USD';
 export const CURRENCIES = Object.keys(CURRENCY_NAMES);
 
 /**
- * Approximate units of each currency per 1 USD, used until you enter your own rate in Settings.
- * The app is offline, so these are never updated automatically. Other currencies have no rate
- * until you enter one.
+ * Approximate units of each currency per 1 USD, used until the app has downloaded rates (see
+ * `lib/live-rates.ts`) or you enter your own in Settings.
  */
 export const DEFAULT_RATES: Record<string, number> = {
   USD: 1,
