@@ -1,5 +1,6 @@
-/** Converting subscription prices into the base currency. No React or database code here. */
-import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
+/** Currency names, picker ordering and conversion into the base currency. No React or database code here. */
+import { BASE_CURRENCY, CURRENCIES, DEFAULT_RATES } from '@/constants/currency';
+import { CURRENCY_NAMES } from '@/constants/currency-names';
 import type { Subscription } from '@/lib/subscription';
 
 /** Units of each currency per 1 unit of the base currency (USD). */
@@ -34,4 +35,54 @@ export function parseRate(text: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
   const value = Number(normalized);
   return value > 0 ? value : null;
+}
+
+/** "US Dollar" for "USD", or the code itself when the app doesn't know it. */
+export function currencyName(code: string): string {
+  return CURRENCY_NAMES[code] ?? code;
+}
+
+/** Matches the start of the code or any word of the name, ignoring case: "us", "dollar", "rub". */
+export function matchesCurrency(code: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (code.toLowerCase().startsWith(q)) return true;
+  const name = currencyName(code).toLowerCase();
+  return name.startsWith(q) || name.split(/[\s-]+/).some((word) => word.startsWith(q));
+}
+
+export type CurrencySection = { key: 'favourites' | 'inUse' | 'all'; codes: string[] };
+
+/**
+ * Picker order: favourites in the user's order, then currencies other subscriptions already use
+ * (A to Z), then every other currency A to Z. Each code appears once; empty sections are dropped.
+ */
+export function currencySections(options: {
+  favourites: readonly string[];
+  inUse: readonly string[];
+  query: string;
+  /** Kept in the list even if it isn't a known ISO code, such as one from an old import. */
+  selected?: string;
+}): CurrencySection[] {
+  const seen = new Set<string>();
+  const take = (codes: readonly string[]) =>
+    codes.filter((code) => {
+      if (seen.has(code)) return false;
+      seen.add(code);
+      return true;
+    });
+
+  const favourites = take(options.favourites);
+  const inUse = take([...options.inUse].sort());
+  const extra =
+    options.selected && !CURRENCIES.includes(options.selected) ? [options.selected] : [];
+  const all = take([...CURRENCIES, ...extra].sort());
+
+  const filter = (codes: string[]) => codes.filter((code) => matchesCurrency(code, options.query));
+  const sections: CurrencySection[] = [
+    { key: 'favourites', codes: filter(favourites) },
+    { key: 'inUse', codes: filter(inUse) },
+    { key: 'all', codes: filter(all) },
+  ];
+  return sections.filter((section) => section.codes.length > 0);
 }

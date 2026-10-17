@@ -6,10 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { pickCsv, shareCsv } from '@/backup/files';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BASE_CURRENCY, CURRENCIES, DEFAULT_RATES } from '@/constants/currency';
+import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
-import { useCategories, useCustomRates } from '@/hooks/use-subscriptions';
+import { useCategories, useCurrencyOptions, useCustomRates } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
@@ -37,8 +37,9 @@ function Section({ title, hint, children }: { title: string; hint: string; child
 function RateRow({ currency, custom }: { currency: string; custom: number | undefined }) {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const rate = custom ?? DEFAULT_RATES[currency];
-  const [text, setText] = useState(String(rate));
+  const fallback = DEFAULT_RATES[currency] as number | undefined;
+  const rate = custom ?? fallback;
+  const [text, setText] = useState(rate === undefined ? '' : String(rate));
   const [error, setError] = useState(false);
 
   async function save() {
@@ -48,11 +49,11 @@ function RateRow({ currency, custom }: { currency: string; custom: number | unde
       return;
     }
     setError(false);
-    await setCustomRate(db, currency, value === DEFAULT_RATES[currency] ? null : value);
+    await setCustomRate(db, currency, value === fallback ? null : value);
   }
 
   async function reset() {
-    setText(String(DEFAULT_RATES[currency]));
+    setText(fallback === undefined ? '' : String(fallback));
     setError(false);
     await setCustomRate(db, currency, null);
   }
@@ -63,10 +64,14 @@ function RateRow({ currency, custom }: { currency: string; custom: number | unde
         <View style={styles.flex}>
           <ThemedText>{strings.settings.rateLabel(BASE_CURRENCY, currency)}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {custom === undefined ? strings.settings.rateDefault : strings.settings.rateCustom}
+            {custom !== undefined
+              ? strings.settings.rateCustom
+              : fallback !== undefined
+                ? strings.settings.rateDefault
+                : strings.settings.rateMissing}
           </ThemedText>
         </View>
-        {custom !== undefined && (
+        {custom !== undefined && fallback !== undefined && (
           <Pressable onPress={reset} accessibilityRole="button" hitSlop={Spacing.two}>
             <ThemedText type="small" style={{ color: theme.tint }}>
               {strings.settings.rateReset}
@@ -121,6 +126,13 @@ export default function SettingsScreen() {
   const db = useSQLiteContext();
   const custom = useCustomRates();
   const categories = useCategories();
+  const { currenciesInUse } = useCurrencyOptions();
+  // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
+  const rateCurrencies = [
+    ...new Set([...Object.keys(DEFAULT_RATES), ...currenciesInUse, ...Object.keys(custom ?? {})]),
+  ]
+    .filter((c) => c !== BASE_CURRENCY)
+    .sort();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string[]>([]);
 
@@ -206,7 +218,7 @@ export default function SettingsScreen() {
 
           <Section title={strings.settings.rates} hint={strings.settings.ratesHint(BASE_CURRENCY)}>
             {custom &&
-              CURRENCIES.filter((c) => c !== BASE_CURRENCY).map((currency) => (
+              rateCurrencies.map((currency) => (
                 <RateRow key={currency} currency={currency} custom={custom[currency]} />
               ))}
           </Section>

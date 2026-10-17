@@ -60,6 +60,18 @@ export const strings = {
       date: 'Pick a date.',
     },
   },
+  currency: {
+    searchPlaceholder: 'Search by code or name',
+    sections: {
+      favourites: 'Favourites',
+      inUse: 'Used by your subscriptions',
+      all: 'All currencies',
+    },
+    noRate: 'no rate',
+    noRateHint: (currency: string) =>
+      `No exchange rate for ${currency} yet. Add one in Settings so totals include this price.`,
+    noMatches: 'No currency matches that search.',
+  },
   analytics: {
     title: 'Analytics',
     emptyMessage: 'Add an active subscription to see where your money goes.',
@@ -74,9 +86,10 @@ export const strings = {
     title: 'Settings',
     rates: 'Exchange rates',
     ratesHint: (base: string) =>
-      `Totals and analytics are in ${base}. Prices in other currencies are converted with these rates. They don't update on their own, so edit any that are off.`,
+      `Totals and analytics are in ${base}. Prices in other currencies are converted with these rates. They don't update on their own, so edit any that are off. Currencies your subscriptions use without a rate are listed here too.`,
     rateLabel: (base: string, currency: string) => `1 ${base} in ${currency}`,
     rateDefault: 'default',
+    rateMissing: 'not set, left out of totals',
     rateCustom: 'yours',
     rateReset: 'Use default',
     rateError: 'Enter a number above 0, like 92.5.',
@@ -104,8 +117,7 @@ export const strings = {
     missingColumns: (columns: string) => `Missing columns: ${columns}.`,
     name: 'Name is empty.',
     price: (value: string) => `Price "${value}" is not a number like 9.99.`,
-    currency: (value: string, allowed: string) =>
-      `Currency "${value}" is not supported. Use one of ${allowed}.`,
+    currency: (value: string) => `Currency "${value}" is not a currency code like USD or EUR.`,
     count: (value: string) => `Billing count "${value}" must be a whole number from 1 to 999.`,
     unit: (value: string, allowed: string) => `Billing unit "${value}" must be one of ${allowed}.`,
     date: (value: string) => `Date "${value}" must look like 2026-10-31.`,

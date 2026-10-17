@@ -1,4 +1,12 @@
-import { inBaseCurrency, parseRate, toBaseMinor, withDefaultRates } from '@/lib/currency';
+import {
+  currencyName,
+  currencySections,
+  inBaseCurrency,
+  matchesCurrency,
+  parseRate,
+  toBaseMinor,
+  withDefaultRates,
+} from '@/lib/currency';
 import type { Subscription } from '@/lib/subscription';
 
 const rates = withDefaultRates({ RUB: 100 });
@@ -38,5 +46,46 @@ describe('parseRate', () => {
     expect(parseRate('0')).toBeNull();
     expect(parseRate('abc')).toBeNull();
     expect(parseRate('')).toBeNull();
+  });
+});
+
+describe('currency picker helpers', () => {
+  it('names currencies and falls back to the code', () => {
+    expect(currencyName('USD')).toBe('US Dollar');
+    expect(currencyName('XYZ')).toBe('XYZ');
+  });
+
+  it('matches the code or a word of the name', () => {
+    expect(matchesCurrency('USD', 'us')).toBe(true);
+    expect(matchesCurrency('USD', 'dollar')).toBe(true);
+    expect(matchesCurrency('RUB', 'Rub')).toBe(true);
+    expect(matchesCurrency('RUB', 'ble')).toBe(false);
+    expect(matchesCurrency('EUR', '')).toBe(true);
+  });
+
+  it('orders favourites, then currencies in use, then the rest, each once', () => {
+    const sections = currencySections({
+      favourites: ['RUB', 'USD'],
+      inUse: ['USD', 'GEL', 'EUR'],
+      query: '',
+    });
+    expect(sections.map((s) => s.key)).toEqual(['favourites', 'inUse', 'all']);
+    expect(sections[0].codes).toEqual(['RUB', 'USD']);
+    expect(sections[1].codes).toEqual(['EUR', 'GEL']);
+    expect(sections[2].codes).not.toContain('USD');
+    expect(sections[2].codes[0]).toBe('AED');
+    expect(sections[2].codes.length).toBeGreaterThan(140);
+  });
+
+  it('filters every section and drops empty ones', () => {
+    const sections = currencySections({ favourites: ['RUB'], inUse: ['GEL'], query: 'dollar' });
+    expect(sections.map((s) => s.key)).toEqual(['all']);
+    expect(sections[0].codes).toContain('USD');
+    expect(sections[0].codes).toContain('CAD');
+  });
+
+  it('keeps an unknown selected currency in the list', () => {
+    const sections = currencySections({ favourites: [], inUse: [], query: '', selected: 'XYZ' });
+    expect(sections[0].codes).toContain('XYZ');
   });
 });

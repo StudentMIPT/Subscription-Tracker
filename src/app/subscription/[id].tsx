@@ -12,7 +12,7 @@ import {
   setSubscriptionArchived,
   updateSubscription,
 } from '@/db/subscriptions';
-import { useCategories, useSubscription } from '@/hooks/use-subscriptions';
+import { useCategories, useCurrencyOptions, useSubscription } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { toDateString, upcomingChargeDate } from '@/lib/subscription';
@@ -24,6 +24,7 @@ export default function EditSubscriptionScreen() {
   const theme = useTheme();
   const subscription = useSubscription(subscriptionId);
   const categories = useCategories();
+  const currencyOptions = useCurrencyOptions();
 
   if (subscription === undefined || categories.length === 0) {
     return (
@@ -73,6 +74,7 @@ export default function EditSubscriptionScreen() {
         { nextChargeDate: subscription.nextChargeDate, category: subscription.category },
       )}
       categories={categories}
+      {...currencyOptions}
       onCancel={() => router.back()}
       onSubmit={async (input) => {
         await updateSubscription(db, subscriptionId, input);
