@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
-import { SubscriptionIcon } from '@/components/subscription-icon';
+import { IconColorPicker } from '@/components/icon-color-picker';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
@@ -25,10 +25,6 @@ import { formatDay } from '@/lib/history';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
-  formatIcon,
-  ICON_COLORS,
-  iconColors,
-  LETTER_COLORS,
   STATUSES,
   formatAmountInput,
   lastChargeOnOrBefore,
@@ -324,27 +320,10 @@ export function SubscriptionForm({
         </Field>
 
         <Field label={strings.form.icon}>
-          <View style={styles.iconRow}>
-            <SubscriptionIcon name={values.name} icon={values.icon} size={48} />
-            {values.icon !== '' && (
-              <TextButton label={strings.form.iconAutomatic} onPress={() => set('icon', '')} />
-            )}
-          </View>
-          <ColorSwatches
-            label={strings.form.iconBackground}
-            colors={ICON_COLORS}
-            value={iconColors(values.name, values.icon).background}
-            onChange={(background) =>
-              set('icon', formatIcon({ ...iconColors(values.name, values.icon), background }))
-            }
-          />
-          <ColorSwatches
-            label={strings.form.iconLetter}
-            colors={LETTER_COLORS}
-            value={iconColors(values.name, values.icon).letter}
-            onChange={(letter) =>
-              set('icon', formatIcon({ ...iconColors(values.name, values.icon), letter }))
-            }
+          <IconColorPicker
+            name={values.name}
+            icon={values.icon}
+            onChange={(icon) => set('icon', icon)}
           />
         </Field>
 
@@ -573,60 +552,6 @@ export function Suggestions({
   );
 }
 
-/** A labelled row of colour circles; the chosen one gets a ring. */
-function ColorSwatches({
-  label,
-  colors,
-  value,
-  onChange,
-}: {
-  label: string;
-  colors: readonly string[];
-  value: string;
-  onChange: (color: string) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={styles.stackedField}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-      <View style={styles.swatches}>
-        {colors.map((color) => {
-          const selected = color.toLowerCase() === value.toLowerCase();
-          return (
-            <Pressable
-              key={color}
-              onPress={() => onChange(color)}
-              hitSlop={Spacing.one}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${label} ${color}`}
-              style={[styles.swatchRing, { borderColor: selected ? theme.tint : 'transparent' }]}>
-              <View
-                style={[styles.swatch, { backgroundColor: color, borderColor: theme.separator }]}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      hitSlop={Spacing.two}
-      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
-      <ThemedText style={{ color: theme.tint }}>{label}</ThemedText>
-    </Pressable>
-  );
-}
-
 export function Input({ style, ...props }: TextInputProps) {
   const theme = useTheme();
   return (
@@ -709,22 +634,6 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  swatches: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.one,
-  },
-  swatchRing: {
-    padding: 2,
-    borderRadius: 999,
-    borderWidth: 2,
-  },
-  swatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   suggestions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -743,9 +652,6 @@ const styles = StyleSheet.create({
   },
   bold: {
     fontWeight: 700,
-  },
-  textButton: {
-    alignSelf: 'flex-start',
   },
   pressed: {
     opacity: 0.5,
