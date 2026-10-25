@@ -43,6 +43,8 @@ export type Subscription = {
   billingUnit: BillingUnit;
   /** First known charge date, `YYYY-MM-DD`. Later charges are derived from it. */
   nextChargeDate: string;
+  /** When it started, `YYYY-MM-DD`, or empty when unknown. Used for total spent. */
+  startDate: string;
   category: string;
   paymentMethod: string;
   status: SubscriptionStatus;
@@ -227,4 +229,34 @@ export function activePaymentMethods(subs: Subscription[]): string[] {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([method]) => method);
+}
+
+// ---------- Spending ----------
+
+/**
+ * How many charges fell on or after `startDate` and on or before `today`, following the billing
+ * schedule through `nextChargeDate` in both directions. Null when there is no valid start date.
+ * Uses today's price and period for every charge, so it is an estimate until plan history exists.
+ */
+export function chargesSinceStart(
+  sub: Pick<Subscription, 'startDate' | 'nextChargeDate' | 'billingCount' | 'billingUnit'>,
+  today: Date,
+): number | null {
+  const start = parseDateString(sub.startDate);
+  const anchor = parseDateString(sub.nextChargeDate);
+  if (!start || !anchor || sub.billingCount < 1) return null;
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (start > end) return 0;
+
+  const at = (k: number) => addInterval(anchor, k * sub.billingCount, sub.billingUnit);
+  // Walk back to the first charge on or after the start, then forward until after today.
+  let k = 0;
+  while (at(k) > start) k -= 1;
+  while (at(k) < start) k += 1;
+  let count = 0;
+  while (at(k) <= end) {
+    count += 1;
+    k += 1;
+  }
+  return count;
 }

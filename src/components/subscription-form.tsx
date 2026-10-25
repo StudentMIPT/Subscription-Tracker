@@ -28,6 +28,7 @@ import {
   parseDateString,
   presetFor,
   suggest,
+  toDateString,
   type BillingPreset,
   type BillingUnit,
   type SubscriptionInput,
@@ -36,7 +37,7 @@ import {
 
 const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'custom'];
 
-type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date', string>>;
+type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date' | 'startDate', string>>;
 
 type FormValues = {
   name: string;
@@ -47,6 +48,8 @@ type FormValues = {
   customCount: string;
   customUnit: BillingUnit;
   nextChargeDate: string;
+  /** Empty when not set. */
+  startDate: string;
   category: string;
   status: SubscriptionStatus;
   paymentMethod: string;
@@ -67,6 +70,7 @@ export function initialFormValues(
       customCount: '1',
       customUnit: 'month',
       nextChargeDate: defaults.nextChargeDate,
+      startDate: '',
       category: defaults.category,
       status: 'active',
       paymentMethod: '',
@@ -82,6 +86,7 @@ export function initialFormValues(
     customCount: String(input.billingCount),
     customUnit: input.billingUnit,
     nextChargeDate: input.nextChargeDate,
+    startDate: input.startDate,
     category: input.category,
     status: input.status,
     paymentMethod: input.paymentMethod,
@@ -113,6 +118,9 @@ export function validateForm(
   }
 
   if (!parseDateString(values.nextChargeDate)) errors.date = strings.form.errors.date;
+  if (values.startDate && values.startDate > toDateString(new Date())) {
+    errors.startDate = strings.form.errors.startDate;
+  }
 
   if (Object.keys(errors).length > 0 || amountMinor === null) return { errors };
 
@@ -125,6 +133,7 @@ export function validateForm(
       billingCount,
       billingUnit,
       nextChargeDate: values.nextChargeDate,
+      startDate: values.startDate,
       category: values.category,
       paymentMethod: values.paymentMethod,
       status: values.status,
@@ -307,6 +316,27 @@ export function SubscriptionForm({
           />
         </Field>
 
+        <Field label={strings.form.startDate} error={errors.startDate}>
+          {values.startDate ? (
+            <>
+              <DateField
+                value={values.startDate}
+                onChange={(date) => set('startDate', date)}
+                accessibilityLabel={strings.form.startDate}
+              />
+              <TextButton
+                label={strings.form.removeStartDate}
+                onPress={() => set('startDate', '')}
+              />
+            </>
+          ) : (
+            <TextButton
+              label={strings.form.addStartDate}
+              onPress={() => set('startDate', toDateString(new Date()))}
+            />
+          )}
+        </Field>
+
         <Field label={strings.form.category}>
           <ChoiceChips
             options={categoryOptions}
@@ -404,6 +434,19 @@ function Suggestions({
   );
 }
 
+function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+      <ThemedText style={{ color: theme.tint }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 function Input({ style, ...props }: TextInputProps) {
   const theme = useTheme();
   return (
@@ -488,6 +531,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two + Spacing.one,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  textButton: {
+    alignSelf: 'flex-start',
   },
   headerButton: {
     paddingHorizontal: Spacing.two,

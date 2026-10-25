@@ -11,6 +11,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     billingCount: 1,
     billingUnit: 'month',
     nextChargeDate: '2026-10-20',
+    startDate: '',
     category: 'Video',
     paymentMethod: '',
     status: 'active',

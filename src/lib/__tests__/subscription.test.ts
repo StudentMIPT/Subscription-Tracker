@@ -1,4 +1,5 @@
 import {
+  chargesSinceStart,
   activePaymentMethods,
   suggest,
   addInterval,
@@ -24,6 +25,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     billingCount: 1,
     billingUnit: 'month',
     nextChargeDate: '2026-10-20',
+    startDate: '',
     category: 'Video',
     paymentMethod: '',
     status: 'active',
@@ -139,5 +141,27 @@ describe('activePaymentMethods', () => {
       sub({ paymentMethod: '' }),
     ];
     expect(activePaymentMethods(subs)).toEqual(['Mir 2222', 'Visa 1111']);
+  });
+});
+
+describe('chargesSinceStart', () => {
+  const today = new Date(2026, 9, 17);
+  const monthly = { nextChargeDate: '2026-10-20', billingCount: 1, billingUnit: 'month' as const };
+
+  it('counts monthly charges from the start date up to today', () => {
+    // Charges on the 20th: Jul, Aug, Sep 2026 fall between Jul 1 and Oct 17.
+    expect(chargesSinceStart({ ...monthly, startDate: '2026-07-01' }, today)).toBe(3);
+    // A charge on the start date itself counts.
+    expect(chargesSinceStart({ ...monthly, startDate: '2026-09-20' }, today)).toBe(1);
+  });
+
+  it('works when the stored charge date is in the past', () => {
+    const sub = { nextChargeDate: '2025-01-05', billingCount: 1, billingUnit: 'year' as const };
+    expect(chargesSinceStart({ ...sub, startDate: '2024-01-05' }, today)).toBe(3);
+  });
+
+  it('returns null without a start date and 0 for a future start', () => {
+    expect(chargesSinceStart({ ...monthly, startDate: '' }, today)).toBeNull();
+    expect(chargesSinceStart({ ...monthly, startDate: '2026-12-01' }, today)).toBe(0);
   });
 });

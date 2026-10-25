@@ -22,6 +22,7 @@ export const CSV_COLUMNS = [
   'billing_count',
   'billing_unit',
   'next_charge_date',
+  'start_date',
   'category',
   'payment_method',
   'status',
@@ -47,6 +48,7 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
       billing_count: String(s.billingCount),
       billing_unit: s.billingUnit,
       next_charge_date: s.nextChargeDate,
+      start_date: s.startDate,
       category: s.category,
       payment_method: s.paymentMethod,
       status: s.status,
@@ -95,6 +97,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
     const billingCount = Number(countText);
     const billingUnit = (get('billing_unit') || 'month').toLowerCase() as BillingUnit;
     const nextChargeDate = get('next_charge_date');
+    const startDate = get('start_date');
     const status = (get('status') || 'active').toLowerCase() as SubscriptionStatus;
     const archived = ['yes', 'true', '1'].includes(get('archived').toLowerCase());
 
@@ -107,6 +110,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       if (!BILLING_UNITS.includes(billingUnit))
         return strings.csv.unit(billingUnit, BILLING_UNITS.join(', '));
       if (!parseDateString(nextChargeDate)) return strings.csv.date(nextChargeDate);
+      if (startDate && !parseDateString(startDate)) return strings.csv.date(startDate);
       if (!STATUSES.includes(status)) return strings.csv.status(status, STATUSES.join(', '));
       return null;
     })();
@@ -124,6 +128,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       billingCount,
       billingUnit,
       nextChargeDate,
+      startDate,
       category: get('category') || defaultCategory,
       paymentMethod: get('payment_method'),
       status,

@@ -36,6 +36,18 @@ describe('validateForm', () => {
     });
   });
 
+  it('rejects a start date in the future', () => {
+    const values = {
+      ...initialFormValues(null, defaults),
+      name: 'Gym',
+      price: '30',
+      startDate: '2999-01-01',
+    };
+    expect(validateForm(values)).toEqual({
+      errors: { startDate: 'The start date cannot be in the future.' },
+    });
+  });
+
   it('validates the custom interval count', () => {
     const values = {
       ...initialFormValues(null, defaults),
