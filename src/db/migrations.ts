@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 11;
+const DATABASE_VERSION = 12;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -211,6 +211,18 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     // Icon colours the user picked, as "#background/#letter"; empty means automatic.
     await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN icon TEXT NOT NULL DEFAULT ''`);
     version = 11;
+  }
+
+  if (version === 11) {
+    // One snapshot of downloaded exchange rates per day, so past charges can be valued at the
+    // rate of their own date. `rates` is JSON: units of each currency per 1 USD.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS rate_history (
+        date TEXT PRIMARY KEY NOT NULL,
+        rates TEXT NOT NULL
+      );
+    `);
+    version = 12;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
