@@ -246,7 +246,7 @@ export function SubscriptionForm({
   };
   const paymentSuggestions = values.paymentMethod.trim()
     ? suggest(paymentMethods, values.paymentMethod)
-    : paymentMethods.slice(0, 5);
+    : paymentMethods.slice(0, 8);
 
   // The next charge on the schedule as it stands, shown under the billing period.
   const billing =

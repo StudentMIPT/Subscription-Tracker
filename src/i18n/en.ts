@@ -2,6 +2,7 @@
  * All user-facing strings live here so a translation can be added later by
  * providing another object with the same shape.
  */
+import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
 export const strings = {
@@ -72,6 +73,42 @@ export const strings = {
       count: 'Enter a whole number from 1 to 999.',
       date: 'Pick a date.',
     },
+  },
+  paymentMethods: {
+    title: 'Payment methods',
+    hint: 'Cards and accounts you pay from. A method typed on a subscription is saved here too. Bank and country will let analytics split spending by card and country.',
+    empty: 'No payment methods yet.',
+    add: 'Add payment method',
+    edit: 'Edit payment method',
+    name: 'Name',
+    namePlaceholder: 'Tinkoff Black, Revolut, TBC Visa…',
+    type: 'Type',
+    bank: 'Bank or provider (optional)',
+    bankPlaceholder: 'Tinkoff, Kaspi, TBC…',
+    country: 'Country (optional)',
+    countryPlaceholder: 'Russia, Kazakhstan, Georgia…',
+    last4: 'Last 4 digits (optional)',
+    active: 'Active',
+    activeHint: 'Inactive methods stay on old subscriptions but are not suggested.',
+    inactive: 'inactive',
+    delete: 'Delete payment method',
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteMessage: 'Subscriptions that use it keep its name.',
+    errors: {
+      name: 'Enter a name.',
+      last4: 'Enter exactly 4 digits, or leave it empty.',
+      taken: (name: string) => `${name} already exists.`,
+    },
+    types: {
+      card: 'Card',
+      mobileWallet: 'Apple Pay / Google Pay',
+      eWallet: 'E-wallet (PayPal, YooMoney…)',
+      appStore: 'App Store / Google Play',
+      bankAccount: 'Bank account',
+      phoneBalance: 'Phone balance',
+      cash: 'Cash',
+      other: 'Other',
+    } satisfies Record<PaymentMethodType, string>,
   },
   categories: {
     title: 'Categories',

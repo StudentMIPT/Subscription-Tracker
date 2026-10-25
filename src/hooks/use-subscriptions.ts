@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
+import { listPaymentMethods } from '@/db/payment-methods';
 import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
@@ -13,6 +14,7 @@ import {
 } from '@/db/subscriptions';
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
+import type { PaymentMethod } from '@/lib/payment-methods';
 import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
 
 /** Bumps a counter on every write so the queries below re-run. */
@@ -128,6 +130,25 @@ export function useCustomRates(): Rates | null {
   return custom;
 }
 
+/** Saved payment methods, active ones first. Empty while loading. */
+export function usePaymentMethods(): PaymentMethod[] {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    listPaymentMethods(db).then((rows) => {
+      if (active) setMethods(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return methods;
+}
+
 /** App-wide choices from Settings, or `null` while loading. */
 export function useAppSettings(): AppSettings | null {
   const db = useSQLiteContext();
@@ -160,11 +181,20 @@ export function useFormOptions(): {
   const subscriptions = useSubscriptions();
   const settings = useAppSettings();
   const rates = useRates();
+  const saved = usePaymentMethods();
+  const inactive = new Set(saved.filter((m) => !m.active).map((m) => m.name));
+  // Most used first, then saved active methods no subscription uses yet.
+  const paymentMethods = [
+    ...new Set([
+      ...activePaymentMethods(subscriptions ?? []).filter((name) => !inactive.has(name)),
+      ...saved.filter((m) => m.active).map((m) => m.name),
+    ]),
+  ];
   const currenciesInUse = [...new Set((subscriptions ?? []).map((sub) => sub.currency))];
   return {
     favouriteCurrencies: settings?.favouriteCurrencies ?? [],
     currenciesInUse,
     hasRate: (currency) => (rates[currency] ?? 0) > 0,
-    paymentMethods: activePaymentMethods(subscriptions ?? []),
+    paymentMethods,
   };
 }
