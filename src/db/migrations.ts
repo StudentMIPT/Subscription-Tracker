@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 9;
+const DATABASE_VERSION = 10;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -196,6 +196,15 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
         );
     `);
     version = 9;
+  }
+
+  if (version === 9) {
+    // Payment types regrouped: Apple Pay and Google Pay are mobile wallets, PayPal an e-wallet.
+    await db.execAsync(`
+      UPDATE payment_methods SET type = 'mobileWallet' WHERE type IN ('applePay', 'googlePay');
+      UPDATE payment_methods SET type = 'eWallet' WHERE type = 'paypal';
+    `);
+    version = 10;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

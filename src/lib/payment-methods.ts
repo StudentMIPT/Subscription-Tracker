@@ -1,13 +1,25 @@
 /** Saved payment methods: types and display. No React or database code here. */
 
+/**
+ * How a subscription is paid. A mobile wallet (Apple Pay, Google Pay) pays with a card stored in
+ * it; an e-wallet (PayPal, YooMoney…) holds its own balance or account; app store billing is
+ * charged through an Apple or Google account.
+ */
 export type PaymentMethodType =
-  'card' | 'applePay' | 'googlePay' | 'paypal' | 'bankAccount' | 'phoneBalance' | 'cash' | 'other';
+  | 'card'
+  | 'mobileWallet'
+  | 'eWallet'
+  | 'appStore'
+  | 'bankAccount'
+  | 'phoneBalance'
+  | 'cash'
+  | 'other';
 
 export const PAYMENT_METHOD_TYPES: PaymentMethodType[] = [
   'card',
-  'applePay',
-  'googlePay',
-  'paypal',
+  'mobileWallet',
+  'eWallet',
+  'appStore',
   'bankAccount',
   'phoneBalance',
   'cash',
