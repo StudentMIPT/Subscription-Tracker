@@ -1,4 +1,5 @@
 import {
+  lastChargeOnOrBefore,
   statusOn,
   totalSpent,
   type PastPlan,
@@ -216,5 +217,21 @@ describe('statusOn', () => {
     expect(statusOn({ status: 'cancelled', statusSince: '2026-11-01' }, today)).toBe('active');
     expect(statusOn({ status: 'cancelled', statusSince: '2026-10-17' }, today)).toBe('cancelled');
     expect(statusOn({ status: 'paused', statusSince: '' }, today)).toBe('paused');
+  });
+});
+
+describe('lastChargeOnOrBefore', () => {
+  const today = new Date(2026, 9, 17);
+  it('steps forward or back to the latest charge not after today', () => {
+    const monthly = { billingCount: 1, billingUnit: 'month' as const };
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-01-31' }, today)).toBe(
+      '2026-09-30',
+    );
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-12-05' }, today)).toBe(
+      '2026-10-05',
+    );
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-10-17' }, today)).toBe(
+      '2026-10-17',
+    );
   });
 });

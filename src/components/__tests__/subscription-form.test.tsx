@@ -7,6 +7,16 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 
 const defaults = { nextChargeDate: '2026-10-20', category: 'Video' };
 
+function validInput() {
+  const result = validateForm({
+    ...initialFormValues(null, defaults),
+    name: 'Gym',
+    price: '30',
+  });
+  if (!('input' in result)) throw new Error('invalid');
+  return result.input;
+}
+
 describe('validateForm', () => {
   it('reports missing name and price', () => {
     const result = validateForm(initialFormValues(null, defaults));
@@ -36,15 +46,44 @@ describe('validateForm', () => {
     });
   });
 
-  it('rejects a start date in the future', () => {
+  it('counts the schedule from the start date', () => {
     const values = {
       ...initialFormValues(null, defaults),
       name: 'Gym',
       price: '30',
-      startDate: '2999-01-01',
+      startDate: '2026-03-31',
     };
-    expect(validateForm(values)).toEqual({
-      errors: { startDate: 'The start date cannot be in the future.' },
+    const initial = initialFormValues(null, defaults);
+    expect(validateForm(values, initial)).toEqual({
+      input: expect.objectContaining({ startDate: '2026-03-31', nextChargeDate: '2026-03-31' }),
+    });
+  });
+
+  it('keeps the schedule after a plan change unless the start date is edited', () => {
+    const stored = {
+      ...validInput(),
+      startDate: '2025-01-10',
+      nextChargeDate: '2026-06-15',
+    };
+    const initial = initialFormValues(stored, defaults);
+    expect(validateForm({ ...initial, notes: 'x' }, initial)).toEqual({
+      input: expect.objectContaining({ nextChargeDate: '2026-06-15' }),
+    });
+    expect(validateForm({ ...initial, startDate: '2025-02-01' }, initial)).toEqual({
+      input: expect.objectContaining({ nextChargeDate: '2025-02-01' }),
+    });
+  });
+
+  it('counts a trial from its first payment', () => {
+    const values = {
+      ...initialFormValues(null, defaults),
+      name: 'Gym',
+      price: '30',
+      status: 'trial' as const,
+      nextChargeDate: '2026-11-01',
+    };
+    expect(validateForm(values, initialFormValues(null, defaults))).toEqual({
+      input: expect.objectContaining({ nextChargeDate: '2026-11-01' }),
     });
   });
 

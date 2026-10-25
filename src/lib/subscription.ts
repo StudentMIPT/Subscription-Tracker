@@ -152,6 +152,27 @@ export function upcomingChargeDate(
   return date;
 }
 
+/**
+ * The latest charge on or before `today` on the schedule through the stored date, as YYYY-MM-DD.
+ * Used as a start date for subscriptions saved before start dates existed.
+ */
+export function lastChargeOnOrBefore(
+  sub: Pick<Subscription, 'nextChargeDate' | 'billingCount' | 'billingUnit'>,
+  today: Date,
+): string {
+  const anchor = parseDateString(sub.nextChargeDate);
+  if (!anchor || sub.billingCount < 1) return sub.nextChargeDate;
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const at = (periods: number) => addInterval(anchor, periods * sub.billingCount, sub.billingUnit);
+  let periods = 0;
+  if (anchor <= end) {
+    while (at(periods + 1) <= end) periods += 1;
+  } else {
+    while (at(periods) > end) periods -= 1;
+  }
+  return toDateString(at(periods));
+}
+
 export function daysBetween(from: Date, to: Date): number {
   const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
   const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
