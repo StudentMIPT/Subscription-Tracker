@@ -30,6 +30,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     nextChargeDate: '2026-10-20',
     startDate: '',
     category: 'Video',
+    subcategory: '',
     paymentMethod: '',
     status: 'active',
     statusSince: '',

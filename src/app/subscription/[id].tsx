@@ -14,7 +14,7 @@ import {
   updateSubscription,
 } from '@/db/subscriptions';
 import {
-  useCategories,
+  useCategoryTree,
   useFormOptions,
   useHistory,
   useSubscription,
@@ -29,7 +29,7 @@ export default function EditSubscriptionScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
   const subscription = useSubscription(subscriptionId);
-  const categories = useCategories();
+  const categories = useCategoryTree();
   const formOptions = useFormOptions();
   const { pastPlans, events } = useHistory(subscriptionId);
 

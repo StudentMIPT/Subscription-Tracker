@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { pickCsv, shareCsv } from '@/backup/files';
+import { CategorySettings } from '@/components/category-settings';
 import { CurrencySettings } from '@/components/currency-settings';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -12,7 +13,7 @@ import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constan
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
 import {
   useAppSettings,
-  useCategories,
+  useCategoryTree,
   useFormOptions,
   useCustomRates,
 } from '@/hooks/use-subscriptions';
@@ -131,7 +132,7 @@ function Button({
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const custom = useCustomRates();
-  const categories = useCategories();
+  const categories = useCategoryTree();
   const { currenciesInUse } = useFormOptions();
   const appSettings = useAppSettings();
   // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
@@ -166,7 +167,7 @@ export default function SettingsScreen() {
     try {
       const text = await pickCsv();
       if (text === null) return;
-      const { items, errors } = subscriptionsFromCsv(text, categories[0] ?? 'Other');
+      const { items, errors } = subscriptionsFromCsv(text, categories[0]?.name ?? 'Other');
       const existing = await listSubscriptions(db);
       // Importing the same backup twice, or a file with repeated rows, adds each one only once.
       const fresh: typeof items = [];
@@ -207,6 +208,10 @@ export default function SettingsScreen() {
 
           <Section title={strings.settings.currencies} hint={strings.settings.currenciesHint}>
             {appSettings && <CurrencySettings settings={appSettings} />}
+          </Section>
+
+          <Section title={strings.categories.title} hint={strings.categories.hint}>
+            <CategorySettings tree={categories} />
           </Section>
 
           <Section title={strings.settings.backup} hint={strings.settings.backupHint}>

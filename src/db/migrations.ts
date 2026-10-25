@@ -1,10 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { LEGACY_CATEGORIES, STARTER_CATEGORY_TREE } from '@/constants/categories';
 import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 7;
+const DATABASE_VERSION = 8;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -117,6 +118,61 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       `ALTER TABLE past_plans ADD COLUMN payment_method TEXT NOT NULL DEFAULT '';`,
     );
     version = 7;
+  }
+
+  if (version === 7) {
+    // Two levels: categories (parent_id 0) and their subcategories. Earlier flat categories move
+    // under the new ones; any the user added stay as categories of their own.
+    await db.execAsync(`
+      CREATE TABLE category_tree (
+        id INTEGER PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        parent_id INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL,
+        UNIQUE (parent_id, name)
+      );
+      ALTER TABLE subscriptions ADD COLUMN subcategory TEXT NOT NULL DEFAULT '';
+    `);
+    for (const [index, group] of STARTER_CATEGORY_TREE.entries()) {
+      const { lastInsertRowId } = await db.runAsync(
+        'INSERT INTO category_tree (name, parent_id, sort_order) VALUES (?, 0, ?)',
+        group.name,
+        index,
+      );
+      for (const [subIndex, name] of group.subcategories.entries()) {
+        await db.runAsync(
+          'INSERT INTO category_tree (name, parent_id, sort_order) VALUES (?, ?, ?)',
+          name,
+          lastInsertRowId,
+          subIndex,
+        );
+      }
+    }
+    const old = await db.getAllAsync<{ name: string }>(
+      'SELECT name FROM categories ORDER BY sort_order, name',
+    );
+    for (const { name } of old) {
+      const moved = LEGACY_CATEGORIES[name];
+      if (moved) {
+        await db.runAsync(
+          'UPDATE subscriptions SET category = ?, subcategory = ? WHERE category = ?',
+          moved.category,
+          moved.subcategory,
+          name,
+        );
+      } else {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO category_tree (name, parent_id, sort_order)
+           VALUES (?, 0, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM category_tree))`,
+          name,
+        );
+      }
+    }
+    await db.execAsync(`
+      DROP TABLE categories;
+      ALTER TABLE category_tree RENAME TO categories;
+    `);
+    version = 8;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

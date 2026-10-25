@@ -1,10 +1,10 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
+import { listCategoryTree, type CategoryNode } from '@/db/categories';
 import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
-  listCategories,
   listEvents,
   listPastPlans,
   listCustomRates,
@@ -85,22 +85,23 @@ export function useHistory(id: number): { pastPlans: PastPlan[]; events: History
   return history;
 }
 
-export function useCategories(): string[] {
+/** Categories with their subcategories, in display order. Empty while loading. */
+export function useCategoryTree(): CategoryNode[] {
   const db = useSQLiteContext();
   const version = useChangeVersion();
-  const [categories, setCategories] = useState<string[]>([]);
+  const [tree, setTree] = useState<CategoryNode[]>([]);
 
   useEffect(() => {
     let active = true;
-    listCategories(db).then((rows) => {
-      if (active) setCategories(rows);
+    listCategoryTree(db).then((rows) => {
+      if (active) setTree(rows);
     });
     return () => {
       active = false;
     };
   }, [db, version]);
 
-  return categories;
+  return tree;
 }
 
 /** Exchange rates (units per 1 USD): the defaults with the user's own rates on top. */

@@ -110,7 +110,9 @@ export function editEvent(
   // The edit screen shows the upcoming charge, so compare upcoming dates, not stored anchors.
   compare('nextCharge', next(before), next(after));
   compare('startDate', formatDay(before.startDate), formatDay(after.startDate));
-  compare('category', before.category, after.category);
+  const category = (s: Pick<SubscriptionInput, 'category' | 'subcategory'>) =>
+    s.subcategory ? `${s.category} › ${s.subcategory}` : s.category;
+  compare('category', category(before), category(after));
   compare('status', describeStatus(before), describeStatus(after));
   compare('paymentMethod', before.paymentMethod, after.paymentMethod.trim());
   compare('notes', before.notes, after.notes.trim());

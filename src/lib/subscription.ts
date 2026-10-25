@@ -8,7 +8,7 @@ export const STATUSES: SubscriptionStatus[] = ['trial', 'active', 'paused', 'can
 
 export const BILLING_UNITS: BillingUnit[] = ['day', 'week', 'month', 'year'];
 
-/** Starter categories seeded into the database on first launch. */
+/** The flat categories of the first version, seeded by migration 1. See `STARTER_CATEGORY_TREE`. */
 export const STARTER_CATEGORIES = [
   'Video',
   'Music',
@@ -46,6 +46,8 @@ export type Subscription = {
   /** When it started, `YYYY-MM-DD`, or empty when unknown. Used for total spent. */
   startDate: string;
   category: string;
+  /** Optional, one of the category's subcategories. Empty when not set. */
+  subcategory: string;
   paymentMethod: string;
   status: SubscriptionStatus;
   /**

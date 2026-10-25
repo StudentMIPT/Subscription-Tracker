@@ -12,6 +12,7 @@ const before: Subscription = {
   nextChargeDate: '2026-10-20',
   startDate: '',
   category: 'Software',
+  subcategory: '',
   paymentMethod: '',
   status: 'active',
   statusSince: '',

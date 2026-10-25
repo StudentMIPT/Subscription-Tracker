@@ -29,6 +29,7 @@ type SubscriptionRow = {
   next_charge_date: string;
   start_date: string;
   category: string;
+  subcategory: string;
   payment_method: string;
   status: SubscriptionStatus;
   status_since: string;
@@ -38,7 +39,7 @@ type SubscriptionRow = {
 };
 
 const COLUMNS = `id, name, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date, start_date,
-  category, payment_method, status, status_since, plan_since, notes, archived`;
+  category, subcategory, payment_method, status, status_since, plan_since, notes, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
   return {
@@ -52,6 +53,7 @@ function fromRow(row: SubscriptionRow): Subscription {
     nextChargeDate: row.next_charge_date,
     startDate: row.start_date,
     category: row.category,
+    subcategory: row.subcategory,
     paymentMethod: row.payment_method,
     status: row.status,
     statusSince: row.status_since,
@@ -76,6 +78,7 @@ function toParams(input: SubscriptionInput) {
     input.plan.trim(),
     input.startDate,
     stopsPaying(input.status) ? input.statusSince : '',
+    input.subcategory,
   ];
 }
 
@@ -115,8 +118,9 @@ export async function createSubscription(
 ): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-      next_charge_date, category, payment_method, status, notes, plan, start_date, status_since)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      next_charge_date, category, payment_method, status, notes, plan, start_date, status_since,
+      subcategory)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
   await addEvent(db, result.lastInsertRowId, { kind: 'created' });
@@ -133,7 +137,8 @@ export async function updateSubscription(
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
-      notes = ?, plan = ?, start_date = ?, status_since = ?, updated_at = datetime('now')
+      notes = ?, plan = ?, start_date = ?, status_since = ?, subcategory = ?,
+      updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
@@ -277,13 +282,6 @@ export async function deleteSubscription(db: SQLiteDatabase, id: number): Promis
   notifyChanged();
 }
 
-export async function listCategories(db: SQLiteDatabase): Promise<string[]> {
-  const rows = await db.getAllAsync<{ name: string }>(
-    'SELECT name FROM categories ORDER BY sort_order, name',
-  );
-  return rows.map((row) => row.name);
-}
-
 /** Adds every imported subscription in one transaction, plus any category the app doesn't have. */
 export async function importSubscriptions(
   db: SQLiteDatabase,
@@ -292,15 +290,24 @@ export async function importSubscriptions(
   await db.withTransactionAsync(async () => {
     for (const item of items) {
       await db.runAsync(
-        `INSERT OR IGNORE INTO categories (name, sort_order)
-         VALUES (?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories))`,
+        `INSERT OR IGNORE INTO categories (name, parent_id, sort_order)
+         VALUES (?, 0, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories))`,
         item.category,
       );
+      if (item.subcategory) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO categories (name, parent_id, sort_order)
+           SELECT ?, id, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories)
+           FROM categories WHERE parent_id = 0 AND name = ?`,
+          item.subcategory,
+          item.category,
+        );
+      }
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
           next_charge_date, category, payment_method, status, notes, plan, start_date,
-          status_since, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          status_since, subcategory, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }
