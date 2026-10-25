@@ -12,6 +12,7 @@ import type {
 type SubscriptionRow = {
   id: number;
   name: string;
+  plan: string;
   amount_minor: number;
   currency: string;
   billing_count: number;
@@ -24,13 +25,14 @@ type SubscriptionRow = {
   archived: number;
 };
 
-const COLUMNS = `id, name, amount_minor, currency, billing_count, billing_unit, next_charge_date,
+const COLUMNS = `id, name, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date,
   category, payment_method, status, notes, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
   return {
     id: row.id,
     name: row.name,
+    plan: row.plan,
     amountMinor: row.amount_minor,
     currency: row.currency,
     billingCount: row.billing_count,
@@ -56,6 +58,7 @@ function toParams(input: SubscriptionInput) {
     input.paymentMethod.trim(),
     input.status,
     input.notes.trim(),
+    input.plan.trim(),
   ];
 }
 
@@ -95,8 +98,8 @@ export async function createSubscription(
 ): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-      next_charge_date, category, payment_method, status, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      next_charge_date, category, payment_method, status, notes, plan)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
   notifyChanged();
@@ -111,7 +114,7 @@ export async function updateSubscription(
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
-      notes = ?, updated_at = datetime('now')
+      notes = ?, plan = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
@@ -157,8 +160,8 @@ export async function importSubscriptions(
       );
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
-          next_charge_date, category, payment_method, status, notes, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          next_charge_date, category, payment_method, status, notes, plan, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }

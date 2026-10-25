@@ -10,7 +10,7 @@ import {
   onSubscriptionsChanged,
 } from '@/db/subscriptions';
 import { withDefaultRates, type Rates } from '@/lib/currency';
-import type { Subscription } from '@/lib/subscription';
+import { activePaymentMethods, type Subscription } from '@/lib/subscription';
 
 /** Bumps a counter on every write so the queries below re-run. */
 function useChangeVersion() {
@@ -117,11 +117,15 @@ export function useAppSettings(): AppSettings | null {
   return settings;
 }
 
-/** What the currency picker needs: favourites, currencies in use and which ones have a rate. */
-export function useCurrencyOptions(): {
+/**
+ * What the form's pickers and suggestions need: favourite currencies, currencies in use, which
+ * ones have a rate, and payment methods of active subscriptions.
+ */
+export function useFormOptions(): {
   favouriteCurrencies: string[];
   currenciesInUse: string[];
   hasRate: (currency: string) => boolean;
+  paymentMethods: string[];
 } {
   const subscriptions = useSubscriptions();
   const settings = useAppSettings();
@@ -131,5 +135,6 @@ export function useCurrencyOptions(): {
     favouriteCurrencies: settings?.favouriteCurrencies ?? [],
     currenciesInUse,
     hasRate: (currency) => (rates[currency] ?? 0) > 0,
+    paymentMethods: activePaymentMethods(subscriptions ?? []),
   };
 }

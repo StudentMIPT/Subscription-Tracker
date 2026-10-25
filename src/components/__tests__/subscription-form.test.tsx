@@ -123,4 +123,37 @@ describe('SubscriptionForm', () => {
     const names = screen.getAllByText(/Russian Ruble|Euro/).map((node) => node.props.children);
     expect(names.slice(0, 2)).toEqual(['Russian Ruble', 'Euro']);
   });
+
+  it('suggests known services and fills in their category', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={['Video', 'Music']}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'spot');
+    await fireEvent.press(screen.getByLabelText('Use Spotify'));
+    expect(screen.getByLabelText('Name').props.value).toBe('Spotify');
+    expect(screen.getByRole('radio', { name: 'Music' })).toBeSelected();
+  });
+
+  it('offers payment methods used by other subscriptions', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={['Video']}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+        paymentMethods={['Visa 1111', 'Mir 2222']}
+      />,
+    );
+
+    await fireEvent.press(screen.getByLabelText('Use Mir 2222'));
+    expect(screen.getByLabelText('Payment method').props.value).toBe('Mir 2222');
+  });
 });

@@ -1,4 +1,6 @@
 import {
+  activePaymentMethods,
+  suggest,
   addInterval,
   formatMoney,
   monthlyCostMinor,
@@ -16,6 +18,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
   return {
     id: 1,
     name: 'Netflix',
+    plan: '',
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,
@@ -108,5 +111,33 @@ describe('list', () => {
     expect(presetFor(3, 'month')).toBe('quarterly');
     expect(presetFor(1, 'year')).toBe('yearly');
     expect(presetFor(2, 'week')).toBe('custom');
+  });
+});
+
+describe('suggest', () => {
+  const options = ['Netflix', 'YouTube Premium', 'YouTube Music', 'Apple Music'];
+
+  it('suggests options starting with the text first, then ones with a matching word', () => {
+    expect(suggest(options, 'you')).toEqual(['YouTube Premium', 'YouTube Music']);
+    expect(suggest(options, 'mus')).toEqual(['YouTube Music', 'Apple Music']);
+  });
+
+  it('suggests nothing for empty text or an exact match', () => {
+    expect(suggest(options, ' ')).toEqual([]);
+    expect(suggest(options, 'netflix')).toEqual([]);
+  });
+});
+
+describe('activePaymentMethods', () => {
+  it('lists methods of subscriptions still being paid, most used first', () => {
+    const subs = [
+      sub({ paymentMethod: 'Visa 1111' }),
+      sub({ paymentMethod: 'Mir 2222' }),
+      sub({ paymentMethod: 'Mir 2222 ' }),
+      sub({ paymentMethod: 'Old card', status: 'cancelled' }),
+      sub({ paymentMethod: 'Archived card', archived: true }),
+      sub({ paymentMethod: '' }),
+    ];
+    expect(activePaymentMethods(subs)).toEqual(['Mir 2222', 'Visa 1111']);
   });
 });

@@ -6,6 +6,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
   return {
     id: 1,
     name: 'Netflix',
+    plan: '',
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,
@@ -46,6 +47,7 @@ describe('subscriptions CSV', () => {
       sub({
         id: 2,
         name: 'Yandex Plus',
+        plan: '',
         amountMinor: 39900,
         currency: 'RUB',
         billingCount: 3,
@@ -68,6 +70,7 @@ describe('subscriptions CSV', () => {
     expect(items).toEqual([
       {
         name: 'Music',
+        plan: '',
         amountMinor: 199,
         currency: 'USD',
         billingCount: 1,

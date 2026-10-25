@@ -16,6 +16,7 @@ import {
 
 export const CSV_COLUMNS = [
   'name',
+  'plan',
   'price',
   'currency',
   'billing_count',
@@ -40,6 +41,7 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
   const rows = subs.map((s) => {
     const values: Record<Column, string> = {
       name: s.name,
+      plan: s.plan,
       price: formatAmountInput(s.amountMinor),
       currency: s.currency,
       billing_count: String(s.billingCount),
@@ -116,6 +118,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
 
     items.push({
       name,
+      plan: get('plan'),
       amountMinor,
       currency,
       billingCount,
