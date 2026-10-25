@@ -13,7 +13,13 @@ import { useRates, useSubscriptions } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { inBaseCurrency } from '@/lib/currency';
-import { formatMoney, monthlyTotalMinor, sortForList, type Subscription } from '@/lib/subscription';
+import {
+  formatMoney,
+  monthlyTotalMinor,
+  sortForList,
+  statusOn,
+  type Subscription,
+} from '@/lib/subscription';
 
 export default function SubscriptionsScreen() {
   const theme = useTheme();
@@ -65,7 +71,7 @@ export default function SubscriptionsScreen() {
     subscriptions.filter((s) => s.archived),
     today,
   );
-  const activeCount = current.filter((s) => s.status === 'active').length;
+  const activeCount = current.filter((s) => statusOn(s, today) === 'active').length;
 
   return (
     <ThemedView style={styles.container}>

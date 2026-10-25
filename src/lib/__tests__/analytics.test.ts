@@ -15,6 +15,8 @@ function sub(overrides: Partial<Subscription>): Subscription {
     category: 'Video',
     paymentMethod: '',
     status: 'active',
+    statusSince: '',
+    planSince: '',
     notes: '',
     archived: false,
     ...overrides,

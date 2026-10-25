@@ -1,5 +1,8 @@
 import {
-  chargesSinceStart,
+  lastChargeOnOrBefore,
+  statusOn,
+  totalSpent,
+  type PastPlan,
   activePaymentMethods,
   suggest,
   addInterval,
@@ -29,6 +32,8 @@ function sub(overrides: Partial<Subscription>): Subscription {
     category: 'Video',
     paymentMethod: '',
     status: 'active',
+    statusSince: '',
+    planSince: '',
     notes: '',
     archived: false,
     ...overrides,
@@ -144,24 +149,90 @@ describe('activePaymentMethods', () => {
   });
 });
 
-describe('chargesSinceStart', () => {
+describe('totalSpent', () => {
   const today = new Date(2026, 9, 17);
-  const monthly = { nextChargeDate: '2026-10-20', billingCount: 1, billingUnit: 'month' as const };
+  const monthly = sub({ nextChargeDate: '2026-10-20', amountMinor: 1000 });
 
   it('counts monthly charges from the start date up to today', () => {
     // Charges on the 20th: Jul, Aug, Sep 2026 fall between Jul 1 and Oct 17.
-    expect(chargesSinceStart({ ...monthly, startDate: '2026-07-01' }, today)).toBe(3);
+    expect(totalSpent({ ...monthly, startDate: '2026-07-01' }, [], today)).toEqual([
+      { currency: 'USD', amountMinor: 3000, charges: 3 },
+    ]);
     // A charge on the start date itself counts.
-    expect(chargesSinceStart({ ...monthly, startDate: '2026-09-20' }, today)).toBe(1);
+    expect(totalSpent({ ...monthly, startDate: '2026-09-20' }, [], today)?.[0].charges).toBe(1);
   });
 
   it('works when the stored charge date is in the past', () => {
-    const sub = { nextChargeDate: '2025-01-05', billingCount: 1, billingUnit: 'year' as const };
-    expect(chargesSinceStart({ ...sub, startDate: '2024-01-05' }, today)).toBe(3);
+    const yearly = sub({
+      nextChargeDate: '2025-01-05',
+      billingUnit: 'year',
+      startDate: '2024-01-05',
+    });
+    expect(totalSpent(yearly, [], today)?.[0].charges).toBe(3);
   });
 
-  it('returns null without a start date and 0 for a future start', () => {
-    expect(chargesSinceStart({ ...monthly, startDate: '' }, today)).toBeNull();
-    expect(chargesSinceStart({ ...monthly, startDate: '2026-12-01' }, today)).toBe(0);
+  it('returns null without a start date and nothing for a future start', () => {
+    expect(totalSpent({ ...monthly, startDate: '' }, [], today)).toBeNull();
+    expect(totalSpent({ ...monthly, startDate: '2026-12-01' }, [], today)).toEqual([]);
+  });
+
+  it('uses each past plan for its own dates', () => {
+    // $10 on the 1st from Jan, then $25 on the 15th from Jun 15.
+    const current = sub({
+      startDate: '2026-01-01',
+      amountMinor: 2500,
+      nextChargeDate: '2026-06-15',
+      planSince: '2026-06-15',
+    });
+    const past: PastPlan = {
+      plan: 'Pro',
+      amountMinor: 1000,
+      currency: 'USD',
+      paymentMethod: '',
+      billingCount: 1,
+      billingUnit: 'month',
+      nextChargeDate: '2026-01-01',
+      startsOn: '',
+      endsOn: '2026-06-15',
+    };
+    // Jan to Jun 1: 6 charges of $10. Jun 15 to Oct 15: 5 charges of $25.
+    expect(totalSpent(current, [past], today)).toEqual([
+      { currency: 'USD', amountMinor: 6000 + 12500, charges: 11 },
+    ]);
+  });
+
+  it('stops at the pause or cancel date', () => {
+    const cancelled = {
+      ...monthly,
+      startDate: '2026-07-01',
+      status: 'cancelled' as const,
+      statusSince: '2026-09-01',
+    };
+    expect(totalSpent(cancelled, [], today)?.[0].charges).toBe(2);
+  });
+});
+
+describe('statusOn', () => {
+  const today = new Date(2026, 9, 17);
+  it('treats a cancel dated later as still active', () => {
+    expect(statusOn({ status: 'cancelled', statusSince: '2026-11-01' }, today)).toBe('active');
+    expect(statusOn({ status: 'cancelled', statusSince: '2026-10-17' }, today)).toBe('cancelled');
+    expect(statusOn({ status: 'paused', statusSince: '' }, today)).toBe('paused');
+  });
+});
+
+describe('lastChargeOnOrBefore', () => {
+  const today = new Date(2026, 9, 17);
+  it('steps forward or back to the latest charge not after today', () => {
+    const monthly = { billingCount: 1, billingUnit: 'month' as const };
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-01-31' }, today)).toBe(
+      '2026-09-30',
+    );
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-12-05' }, today)).toBe(
+      '2026-10-05',
+    );
+    expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-10-17' }, today)).toBe(
+      '2026-10-17',
+    );
   });
 });

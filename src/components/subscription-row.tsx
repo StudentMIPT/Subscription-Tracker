@@ -4,9 +4,13 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { describeBilling, strings } from '@/i18n/en';
+import { formatDay } from '@/lib/history';
 import {
   daysBetween,
   formatMoney,
+  paidUntil,
+  statusOn,
+  stopsPaying,
   upcomingChargeDate,
   type Subscription,
 } from '@/lib/subscription';
@@ -18,7 +22,10 @@ type SubscriptionRowProps = {
 };
 
 export function chargeLabel(subscription: Subscription, today: Date): string {
-  if (subscription.status === 'cancelled' || subscription.status === 'paused') {
+  if (stopsPaying(subscription.status)) {
+    const stop = paidUntil(subscription);
+    // Cancelled from a later date: say when it ends.
+    if (stop && stop > today) return strings.row.endsOn(formatDay(subscription.statusSince));
     return strings.statuses[subscription.status];
   }
   const next = upcomingChargeDate(subscription, today);
@@ -36,7 +43,7 @@ export function chargeLabel(subscription: Subscription, today: Date): string {
 
 export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRowProps) {
   const theme = useTheme();
-  const inactive = subscription.status === 'cancelled' || subscription.status === 'paused';
+  const inactive = statusOn(subscription, today) !== 'active' && subscription.status !== 'trial';
   const details = [
     subscription.category,
     describeBilling(subscription.billingCount, subscription.billingUnit),

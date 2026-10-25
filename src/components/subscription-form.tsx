@@ -19,16 +19,20 @@ import { KNOWN_SERVICES } from '@/constants/known-services';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
+import { formatDay } from '@/lib/history';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
   STATUSES,
   formatAmountInput,
+  lastChargeOnOrBefore,
   parseAmount,
   parseDateString,
   presetFor,
+  stopsPaying,
   suggest,
   toDateString,
+  upcomingChargeDate,
   type BillingPreset,
   type BillingUnit,
   type SubscriptionInput,
@@ -47,11 +51,17 @@ type FormValues = {
   preset: BillingPreset;
   customCount: string;
   customUnit: BillingUnit;
+  /**
+   * The date billing periods are counted from. Hidden: it follows the start date, except on a
+   * trial (when the first payment is due) or after a plan change (when the new plan began).
+   */
   nextChargeDate: string;
-  /** Empty when not set. */
+  /** When you first paid; the schedule is counted from here. */
   startDate: string;
   category: string;
   status: SubscriptionStatus;
+  /** When a pause or cancel takes effect; only used for those statuses. */
+  statusSince: string;
   paymentMethod: string;
   notes: string;
 };
@@ -70,9 +80,10 @@ export function initialFormValues(
       customCount: '1',
       customUnit: 'month',
       nextChargeDate: defaults.nextChargeDate,
-      startDate: '',
+      startDate: defaults.nextChargeDate,
       category: defaults.category,
       status: 'active',
+      statusSince: '',
       paymentMethod: '',
       notes: '',
     };
@@ -86,17 +97,32 @@ export function initialFormValues(
     customCount: String(input.billingCount),
     customUnit: input.billingUnit,
     nextChargeDate: input.nextChargeDate,
-    startDate: input.startDate,
+    // Older subscriptions have no start date: start from the last charge on their schedule.
+    startDate: input.startDate || lastChargeOnOrBefore(input, new Date()),
     category: input.category,
     status: input.status,
+    statusSince: input.statusSince,
     paymentMethod: input.paymentMethod,
     notes: input.notes,
   };
 }
 
 /** Turns form text into a validated input, or returns the errors to show. */
+/**
+ * Which stored date the billing schedule counts from. A trial counts from its first payment.
+ * Otherwise it follows the start date, but only when the start date was set or changed here, so
+ * an edit doesn't undo the date a plan change set.
+ */
+function scheduleAnchor(values: FormValues, initial?: FormValues): string {
+  if (values.status === 'trial') return values.nextChargeDate;
+  if (!initial || values.startDate !== initial.startDate) return values.startDate;
+  return values.nextChargeDate;
+}
+
+/** `initial` is what the form opened with; leave it out for a new subscription. */
 export function validateForm(
   values: FormValues,
+  initial?: FormValues,
 ): { input: SubscriptionInput } | { errors: FormErrors } {
   const errors: FormErrors = {};
   const name = values.name.trim();
@@ -117,9 +143,9 @@ export function validateForm(
     ({ count: billingCount, unit: billingUnit } = BILLING_PRESETS[values.preset]);
   }
 
-  if (!parseDateString(values.nextChargeDate)) errors.date = strings.form.errors.date;
-  if (values.startDate && values.startDate > toDateString(new Date())) {
-    errors.startDate = strings.form.errors.startDate;
+  if (!parseDateString(values.startDate)) errors.startDate = strings.form.errors.date;
+  if (values.status === 'trial' && !parseDateString(values.nextChargeDate)) {
+    errors.date = strings.form.errors.date;
   }
 
   if (Object.keys(errors).length > 0 || amountMinor === null) return { errors };
@@ -132,11 +158,12 @@ export function validateForm(
       currency: values.currency,
       billingCount,
       billingUnit,
-      nextChargeDate: values.nextChargeDate,
+      nextChargeDate: scheduleAnchor(values, initial),
       startDate: values.startDate,
       category: values.category,
       paymentMethod: values.paymentMethod,
       status: values.status,
+      statusSince: stopsPaying(values.status) ? values.statusSince : '',
       notes: values.notes,
     },
   };
@@ -202,8 +229,25 @@ export function SubscriptionForm({
     ? suggest(paymentMethods, values.paymentMethod)
     : paymentMethods.slice(0, 5);
 
+  // The next charge on the schedule as it stands, shown under the billing period.
+  const billing =
+    values.preset === 'custom'
+      ? { count: Number(values.customCount), unit: values.customUnit }
+      : BILLING_PRESETS[values.preset];
+  const nextCharge =
+    Number.isInteger(billing.count) && billing.count >= 1
+      ? upcomingChargeDate(
+          {
+            nextChargeDate: scheduleAnchor(values, initialValues),
+            billingCount: billing.count,
+            billingUnit: billing.unit,
+          },
+          new Date(),
+        )
+      : null;
+
   async function save() {
-    const result = validateForm(values);
+    const result = validateForm(values, initialValues);
     if ('errors' in result) {
       setErrors(result.errors);
       return;
@@ -281,6 +325,14 @@ export function SubscriptionForm({
           />
         </Field>
 
+        <Field label={strings.form.startDate} error={errors.startDate}>
+          <DateField
+            value={values.startDate}
+            onChange={(date) => set('startDate', date)}
+            accessibilityLabel={strings.form.startDate}
+          />
+        </Field>
+
         <Field label={strings.form.billing} error={errors.count}>
           <ChoiceChips
             options={PRESETS}
@@ -306,51 +358,59 @@ export function SubscriptionForm({
               />
             </View>
           )}
-        </Field>
-
-        <Field label={strings.form.nextCharge} error={errors.date}>
-          <DateField
-            value={values.nextChargeDate}
-            onChange={(date) => set('nextChargeDate', date)}
-            accessibilityLabel={strings.form.nextCharge}
-          />
-        </Field>
-
-        <Field label={strings.form.startDate} error={errors.startDate}>
-          {values.startDate ? (
-            <>
-              <DateField
-                value={values.startDate}
-                onChange={(date) => set('startDate', date)}
-                accessibilityLabel={strings.form.startDate}
-              />
-              <TextButton
-                label={strings.form.removeStartDate}
-                onPress={() => set('startDate', '')}
-              />
-            </>
-          ) : (
-            <TextButton
-              label={strings.form.addStartDate}
-              onPress={() => set('startDate', toDateString(new Date()))}
-            />
+          {nextCharge && values.status !== 'trial' && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {strings.form.nextChargeOn(formatDay(toDateString(nextCharge)))}
+            </ThemedText>
           )}
-        </Field>
-
-        <Field label={strings.form.category}>
-          <ChoiceChips
-            options={categoryOptions}
-            value={values.category}
-            onChange={(category) => set('category', category)}
-          />
         </Field>
 
         <Field label={strings.form.status}>
           <ChoiceChips
             options={STATUSES}
             value={values.status}
-            onChange={(status) => set('status', status)}
+            onChange={(status) =>
+              setValues((current) => ({
+                ...current,
+                status,
+                // Pausing or cancelling asks from when; default to today.
+                statusSince:
+                  stopsPaying(status) && !current.statusSince
+                    ? toDateString(new Date())
+                    : current.statusSince,
+              }))
+            }
             label={(status) => strings.statuses[status]}
+          />
+          {stopsPaying(values.status) && (
+            <View style={styles.stackedField}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.form.statusSince(strings.statuses[values.status])}
+              </ThemedText>
+              <DateField
+                value={values.statusSince || toDateString(new Date())}
+                onChange={(date) => set('statusSince', date)}
+                accessibilityLabel={strings.form.statusSince(strings.statuses[values.status])}
+              />
+            </View>
+          )}
+        </Field>
+
+        {values.status === 'trial' && (
+          <Field label={strings.form.firstPayment} error={errors.date}>
+            <DateField
+              value={values.nextChargeDate}
+              onChange={(date) => set('nextChargeDate', date)}
+              accessibilityLabel={strings.form.firstPayment}
+            />
+          </Field>
+        )}
+
+        <Field label={strings.form.category}>
+          <ChoiceChips
+            options={categoryOptions}
+            value={values.category}
+            onChange={(category) => set('category', category)}
           />
         </Field>
 
@@ -384,7 +444,15 @@ export function SubscriptionForm({
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+export function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.field}>
       <View style={styles.stackedField}>
@@ -403,7 +471,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 }
 
 /** One-tap pills under a text field; renders nothing when there is nothing to suggest. */
-function Suggestions({
+export function Suggestions({
   options,
   onPick,
 }: {
@@ -418,6 +486,7 @@ function Suggestions({
         <Pressable
           key={option}
           onPress={() => onPick(option)}
+          hitSlop={Spacing.one}
           accessibilityRole="button"
           accessibilityLabel={strings.form.useSuggestion(option)}
           style={({ pressed }) => [
@@ -434,20 +503,7 @@ function Suggestions({
   );
 }
 
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      hitSlop={Spacing.two}
-      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
-      <ThemedText style={{ color: theme.tint }}>{label}</ThemedText>
-    </Pressable>
-  );
-}
-
-function Input({ style, ...props }: TextInputProps) {
+export function Input({ style, ...props }: TextInputProps) {
   const theme = useTheme();
   return (
     <TextInput
@@ -458,7 +514,7 @@ function Input({ style, ...props }: TextInputProps) {
   );
 }
 
-function HeaderButton({
+export function HeaderButton({
   label,
   onPress,
   color,
@@ -527,13 +583,12 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   suggestion: {
-    paddingVertical: Spacing.one,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two + Spacing.one,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  textButton: {
-    alignSelf: 'flex-start',
   },
   headerButton: {
     paddingHorizontal: Spacing.two,

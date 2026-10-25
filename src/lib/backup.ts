@@ -26,6 +26,7 @@ export const CSV_COLUMNS = [
   'category',
   'payment_method',
   'status',
+  'status_since',
   'notes',
   'archived',
 ] as const;
@@ -52,6 +53,7 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
       category: s.category,
       payment_method: s.paymentMethod,
       status: s.status,
+      status_since: s.statusSince,
       notes: s.notes,
       archived: s.archived ? 'yes' : 'no',
     };
@@ -98,6 +100,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
     const billingUnit = (get('billing_unit') || 'month').toLowerCase() as BillingUnit;
     const nextChargeDate = get('next_charge_date');
     const startDate = get('start_date');
+    const statusSince = get('status_since');
     const status = (get('status') || 'active').toLowerCase() as SubscriptionStatus;
     const archived = ['yes', 'true', '1'].includes(get('archived').toLowerCase());
 
@@ -111,6 +114,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
         return strings.csv.unit(billingUnit, BILLING_UNITS.join(', '));
       if (!parseDateString(nextChargeDate)) return strings.csv.date(nextChargeDate);
       if (startDate && !parseDateString(startDate)) return strings.csv.date(startDate);
+      if (statusSince && !parseDateString(statusSince)) return strings.csv.date(statusSince);
       if (!STATUSES.includes(status)) return strings.csv.status(status, STATUSES.join(', '));
       return null;
     })();
@@ -132,6 +136,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       category: get('category') || defaultCategory,
       paymentMethod: get('payment_method'),
       status,
+      statusSince,
       notes: get('notes'),
       archived,
     });

@@ -5,12 +5,15 @@ import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
   listCategories,
+  listEvents,
+  listPastPlans,
   listCustomRates,
   listSubscriptions,
   onSubscriptionsChanged,
 } from '@/db/subscriptions';
 import { withDefaultRates, type Rates } from '@/lib/currency';
-import { activePaymentMethods, type Subscription } from '@/lib/subscription';
+import type { HistoryEntry } from '@/lib/history';
+import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
 
 /** Bumps a counter on every write so the queries below re-run. */
 function useChangeVersion() {
@@ -38,9 +41,13 @@ export function useSubscriptions(): Subscription[] | null {
   return items;
 }
 
-/** One subscription: `undefined` while loading, `null` if it doesn't exist. */
+/**
+ * One subscription: `undefined` while loading, `null` if it doesn't exist. Re-reads after a
+ * Change plan, so the edit screen shows the new plan.
+ */
 export function useSubscription(id: number): Subscription | null | undefined {
   const db = useSQLiteContext();
+  const version = useChangeVersion();
   const [item, setItem] = useState<Subscription | null | undefined>(undefined);
 
   useEffect(() => {
@@ -51,9 +58,31 @@ export function useSubscription(id: number): Subscription | null | undefined {
     return () => {
       active = false;
     };
-  }, [db, id]);
+  }, [db, id, version]);
 
   return item;
+}
+
+/** Past plans and the change log of one subscription, newest first. */
+export function useHistory(id: number): { pastPlans: PastPlan[]; events: HistoryEntry[] } {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [history, setHistory] = useState<{ pastPlans: PastPlan[]; events: HistoryEntry[] }>({
+    pastPlans: [],
+    events: [],
+  });
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listPastPlans(db, id), listEvents(db, id)]).then(([pastPlans, events]) => {
+      if (active) setHistory({ pastPlans, events });
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, id, version]);
+
+  return history;
 }
 
 export function useCategories(): string[] {

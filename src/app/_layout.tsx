@@ -21,6 +21,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="subscription/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="subscription/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="subscription/change-plan" options={{ presentation: 'modal' }} />
         </Stack>
       </SQLiteProvider>
     </ThemeProvider>

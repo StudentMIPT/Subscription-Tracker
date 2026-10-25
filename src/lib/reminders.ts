@@ -1,5 +1,11 @@
 /** Which reminders to schedule, as pure data. Scheduling itself lives in `src/notifications/`. */
-import { addInterval, upcomingChargeDate, type Subscription } from '@/lib/subscription';
+import {
+  addInterval,
+  paidUntil,
+  statusOn,
+  upcomingChargeDate,
+  type Subscription,
+} from '@/lib/subscription';
 
 /** Days before a regular charge. */
 export const CHARGE_REMINDER_DAYS = 3;
@@ -37,11 +43,14 @@ export function remindersFor(
   now: Date,
   count = REMINDERS_PER_SUBSCRIPTION,
 ): Reminder[] {
-  if (sub.archived || (sub.status !== 'active' && sub.status !== 'trial')) return [];
+  const status = statusOn(sub, now);
+  if (sub.archived || (status !== 'active' && status !== 'trial')) return [];
+  // No reminders for charges on or after a pause or cancel date.
+  const stop = paidUntil(sub);
   const anchor = upcomingChargeDate(sub, now);
   if (!anchor) return [];
 
-  if (sub.status === 'trial') {
+  if (status === 'trial') {
     // The stored date is when the trial ends and the first payment happens.
     const fireAt = reminderTime(anchor, TRIAL_REMINDER_DAYS);
     return fireAt > now
@@ -53,6 +62,7 @@ export function remindersFor(
   // Step from the anchor each time so a charge on the 31st stays on the 31st.
   for (let i = 0; reminders.length < count && i <= count; i += 1) {
     const chargeDate = addInterval(anchor, i * sub.billingCount, sub.billingUnit);
+    if (stop && chargeDate >= stop) break;
     const fireAt = reminderTime(chargeDate, CHARGE_REMINDER_DAYS);
     // A charge whose reminder time has already passed is skipped.
     if (fireAt > now)
