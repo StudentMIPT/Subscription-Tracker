@@ -312,6 +312,7 @@ export type PastPlan = Schedule & {
   plan: string;
   amountMinor: number;
   currency: string;
+  paymentMethod: string;
   /** `YYYY-MM-DD`, or empty when it ran from the subscription's start. */
   startsOn: string;
   /** `YYYY-MM-DD`, the first day of the next plan. */

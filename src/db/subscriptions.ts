@@ -159,8 +159,8 @@ export async function changePlan(
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO past_plans (subscription_id, plan, amount_minor, currency, billing_count,
-        billing_unit, next_charge_date, starts_on, ends_on)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        billing_unit, next_charge_date, starts_on, ends_on, payment_method)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       current.plan,
       current.amountMinor,
@@ -170,10 +170,12 @@ export async function changePlan(
       current.nextChargeDate,
       current.planSince,
       startsOn,
+      current.paymentMethod,
     );
     await db.runAsync(
       `UPDATE subscriptions SET plan = ?, amount_minor = ?, currency = ?, billing_count = ?,
-        billing_unit = ?, next_charge_date = ?, plan_since = ?, updated_at = datetime('now')
+        billing_unit = ?, next_charge_date = ?, plan_since = ?, payment_method = ?,
+        updated_at = datetime('now')
        WHERE id = ?`,
       next.plan.trim(),
       next.amountMinor,
@@ -182,13 +184,18 @@ export async function changePlan(
       next.billingUnit,
       startsOn,
       startsOn,
+      (next.paymentMethod ?? current.paymentMethod).trim(),
       id,
     );
     await addEvent(db, id, {
       kind: 'planChanged',
       date: startsOn,
       from: planSnapshot(current),
-      to: { ...next, plan: next.plan.trim() },
+      to: {
+        ...next,
+        plan: next.plan.trim(),
+        paymentMethod: (next.paymentMethod ?? current.paymentMethod).trim(),
+      },
     });
   });
   notifyChanged();
@@ -204,15 +211,17 @@ export async function listPastPlans(db: SQLiteDatabase, id: number): Promise<Pas
     next_charge_date: string;
     starts_on: string;
     ends_on: string;
+    payment_method: string;
   }>(
     `SELECT plan, amount_minor, currency, billing_count, billing_unit, next_charge_date,
-      starts_on, ends_on FROM past_plans WHERE subscription_id = ? ORDER BY ends_on DESC, id DESC`,
+      starts_on, ends_on, payment_method FROM past_plans WHERE subscription_id = ? ORDER BY ends_on DESC, id DESC`,
     id,
   );
   return rows.map((row) => ({
     plan: row.plan,
     amountMinor: row.amount_minor,
     currency: row.currency,
+    paymentMethod: row.payment_method,
     billingCount: row.billing_count,
     billingUnit: row.billing_unit,
     nextChargeDate: row.next_charge_date,

@@ -4,7 +4,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 6;
+const DATABASE_VERSION = 7;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -109,6 +109,14 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       );
     `);
     version = 6;
+  }
+
+  if (version === 6) {
+    // A plan change can also switch the card it's paid with.
+    await db.execAsync(
+      `ALTER TABLE past_plans ADD COLUMN payment_method TEXT NOT NULL DEFAULT '';`,
+    );
+    version = 7;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

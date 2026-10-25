@@ -188,6 +188,7 @@ describe('totalSpent', () => {
       plan: 'Pro',
       amountMinor: 1000,
       currency: 'USD',
+      paymentMethod: '',
       billingCount: 1,
       billingUnit: 'month',
       nextChargeDate: '2026-01-01',

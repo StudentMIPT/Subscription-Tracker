@@ -17,6 +17,8 @@ export type NewPlan = {
   currency: string;
   billingCount: number;
   billingUnit: BillingUnit;
+  /** Missing in plan changes recorded before payment methods were part of a plan. */
+  paymentMethod?: string;
 };
 
 export type FieldKey =
@@ -50,16 +52,17 @@ export function planSnapshot(sub: NewPlan): NewPlan {
     currency: sub.currency,
     billingCount: sub.billingCount,
     billingUnit: sub.billingUnit,
+    paymentMethod: sub.paymentMethod ?? '',
   };
 }
 
-/** "Pro · $20.00 Monthly" */
+/** "Pro · $20.00 Monthly · Visa •• 4242" */
 export function describePlan(plan: NewPlan): string {
   const price = `${formatMoney(plan.amountMinor, plan.currency)} ${describeBilling(
     plan.billingCount,
     plan.billingUnit,
   )}`;
-  return plan.plan ? `${plan.plan} · ${price}` : price;
+  return [plan.plan, price, plan.paymentMethod].filter(Boolean).join(' · ');
 }
 
 /** "Oct 17, 2026" */

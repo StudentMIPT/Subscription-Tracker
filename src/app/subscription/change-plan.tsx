@@ -7,7 +7,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
 import { EmptyState } from '@/components/empty-state';
-import { Field, HeaderButton, Input } from '@/components/subscription-form';
+import { Field, HeaderButton, Input, Suggestions } from '@/components/subscription-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -23,6 +23,7 @@ import {
   parseAmount,
   parseDateString,
   presetFor,
+  suggest,
   toDateString,
   type BillingPreset,
   type BillingUnit,
@@ -53,7 +54,7 @@ export default function ChangePlanScreen() {
 function ChangePlanForm({ subscription }: { subscription: Subscription }) {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const { favouriteCurrencies, currenciesInUse, hasRate } = useFormOptions();
+  const { favouriteCurrencies, currenciesInUse, hasRate, paymentMethods } = useFormOptions();
   const [plan, setPlan] = useState(subscription.plan);
   const [price, setPrice] = useState(formatAmountInput(subscription.amountMinor));
   const [currency, setCurrency] = useState(subscription.currency);
@@ -62,6 +63,7 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
   );
   const [customCount, setCustomCount] = useState(String(subscription.billingCount));
   const [customUnit, setCustomUnit] = useState<BillingUnit>(subscription.billingUnit);
+  const [paymentMethod, setPaymentMethod] = useState(subscription.paymentMethod);
   const [startsOn, setStartsOn] = useState(toDateString(new Date()));
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -91,7 +93,7 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
       await changePlan(
         db,
         subscription.id,
-        { plan, amountMinor, currency, billingCount: count, billingUnit: unit },
+        { plan, amountMinor, currency, billingCount: count, billingUnit: unit, paymentMethod },
         startsOn,
       );
       router.back();
@@ -185,6 +187,23 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
               />
             </View>
           )}
+        </Field>
+
+        <Field label={strings.form.paymentMethod}>
+          <Input
+            value={paymentMethod}
+            onChangeText={setPaymentMethod}
+            placeholder={strings.form.paymentMethodPlaceholder}
+            accessibilityLabel={strings.form.paymentMethod}
+          />
+          <Suggestions
+            options={
+              paymentMethod.trim()
+                ? suggest(paymentMethods, paymentMethod)
+                : paymentMethods.filter((m) => m !== paymentMethod).slice(0, 8)
+            }
+            onPick={setPaymentMethod}
+          />
         </Field>
 
         <Field label={strings.changePlan.startsOn} error={errors.date}>

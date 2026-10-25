@@ -1,4 +1,4 @@
-import { describeEvent, editEvent } from '@/lib/history';
+import { describeEvent, describePlan, editEvent } from '@/lib/history';
 import type { Subscription } from '@/lib/subscription';
 
 const before: Subscription = {
@@ -60,5 +60,19 @@ describe('describeEvent', () => {
       title: 'Plan changed from Oct 17, 2026',
       lines: ['Plan: Pro · $20.00 Monthly → Max · $100.00 Monthly'],
     });
+  });
+});
+
+describe('describePlan', () => {
+  const plan = {
+    plan: 'Pro',
+    amountMinor: 2000,
+    currency: 'USD',
+    billingCount: 1,
+    billingUnit: 'month' as const,
+  };
+  it('adds the payment method when there is one', () => {
+    expect(describePlan({ ...plan, paymentMethod: 'Visa 4242' })).toMatch(/^Pro · .+ · Visa 4242$/);
+    expect(describePlan(plan)).not.toContain('Visa');
   });
 });

@@ -365,24 +365,6 @@ export function SubscriptionForm({
           )}
         </Field>
 
-        {values.status === 'trial' && (
-          <Field label={strings.form.firstPayment} error={errors.date}>
-            <DateField
-              value={values.nextChargeDate}
-              onChange={(date) => set('nextChargeDate', date)}
-              accessibilityLabel={strings.form.firstPayment}
-            />
-          </Field>
-        )}
-
-        <Field label={strings.form.category}>
-          <ChoiceChips
-            options={categoryOptions}
-            value={values.category}
-            onChange={(category) => set('category', category)}
-          />
-        </Field>
-
         <Field label={strings.form.status}>
           <ChoiceChips
             options={STATUSES}
@@ -412,6 +394,24 @@ export function SubscriptionForm({
               />
             </View>
           )}
+        </Field>
+
+        {values.status === 'trial' && (
+          <Field label={strings.form.firstPayment} error={errors.date}>
+            <DateField
+              value={values.nextChargeDate}
+              onChange={(date) => set('nextChargeDate', date)}
+              accessibilityLabel={strings.form.firstPayment}
+            />
+          </Field>
+        )}
+
+        <Field label={strings.form.category}>
+          <ChoiceChips
+            options={categoryOptions}
+            value={values.category}
+            onChange={(category) => set('category', category)}
+          />
         </Field>
 
         <Field label={strings.form.paymentMethod}>
@@ -471,7 +471,7 @@ export function Field({
 }
 
 /** One-tap pills under a text field; renders nothing when there is nothing to suggest. */
-function Suggestions({
+export function Suggestions({
   options,
   onPick,
 }: {
@@ -486,6 +486,7 @@ function Suggestions({
         <Pressable
           key={option}
           onPress={() => onPick(option)}
+          hitSlop={Spacing.one}
           accessibilityRole="button"
           accessibilityLabel={strings.form.useSuggestion(option)}
           style={({ pressed }) => [
@@ -582,7 +583,9 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   suggestion: {
-    paddingVertical: Spacing.one,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two + Spacing.one,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
