@@ -1,4 +1,6 @@
 import {
+  iconColors,
+  parseIcon,
   lastChargeOnOrBefore,
   statusOn,
   totalSpent,
@@ -236,5 +238,19 @@ describe('lastChargeOnOrBefore', () => {
     expect(lastChargeOnOrBefore({ ...monthly, nextChargeDate: '2026-10-17' }, today)).toBe(
       '2026-10-17',
     );
+  });
+});
+
+describe('icon colours', () => {
+  it('reads colours stored as #background/#letter', () => {
+    expect(parseIcon('#0090FF/#FFFFFF')).toEqual({ background: '#0090FF', letter: '#FFFFFF' });
+  });
+
+  it('falls back to automatic colours for empty or old values', () => {
+    expect(parseIcon('')).toBeNull();
+    expect(parseIcon('🎬')).toBeNull();
+    const auto = iconColors('Netflix', '🎬');
+    expect(auto.letter).toBe('#FFFFFF');
+    expect(iconColors('Netflix', '')).toEqual(auto);
   });
 });

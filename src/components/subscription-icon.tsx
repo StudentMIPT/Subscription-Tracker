@@ -1,10 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
-import { iconColor, iconLetter } from '@/lib/subscription';
+import { iconColors, iconLetter } from '@/lib/subscription';
 
-/** The subscription's emoji, or the first letter of its name on a color picked from the name. */
+/** The first letter of the name, in the chosen colours or automatic ones picked from the name. */
 export function SubscriptionIcon({
   name,
   icon,
@@ -14,20 +12,17 @@ export function SubscriptionIcon({
   icon: string;
   size?: number;
 }) {
-  const theme = useTheme();
-  const box = { width: size, height: size, borderRadius: size / 4 };
-  if (icon) {
-    return (
-      <View style={[styles.box, box, { backgroundColor: theme.background }]}>
-        <ThemedText style={{ fontSize: size * 0.55, lineHeight: size * 0.7 }}>{icon}</ThemedText>
-      </View>
-    );
-  }
+  const { background, letter } = iconColors(name, icon);
   return (
-    <View style={[styles.box, box, { backgroundColor: iconColor(name) }]}>
-      <ThemedText style={[styles.letter, { fontSize: size * 0.45, lineHeight: size * 0.6 }]}>
+    <View
+      style={[
+        styles.box,
+        { width: size, height: size, borderRadius: size / 4, backgroundColor: background },
+      ]}>
+      <Text
+        style={[styles.letter, { color: letter, fontSize: size * 0.45, lineHeight: size * 0.6 }]}>
         {iconLetter(name)}
-      </ThemedText>
+      </Text>
     </View>
   );
 }
@@ -38,7 +33,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   letter: {
-    color: '#ffffff',
     fontWeight: 700,
   },
 });

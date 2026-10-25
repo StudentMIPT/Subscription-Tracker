@@ -25,7 +25,10 @@ import { formatDay } from '@/lib/history';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
-  firstGrapheme,
+  formatIcon,
+  ICON_COLORS,
+  iconColors,
+  LETTER_COLORS,
   STATUSES,
   formatAmountInput,
   lastChargeOnOrBefore,
@@ -41,30 +44,6 @@ import {
   type SubscriptionInput,
   type SubscriptionStatus,
 } from '@/lib/subscription';
-
-/** One-tap icons; any other emoji can be typed with the emoji keyboard. */
-const QUICK_ICONS = [
-  '🎬',
-  '🎵',
-  '🎮',
-  '📚',
-  '📰',
-  '🤖',
-  '☁️',
-  '🔒',
-  '📱',
-  '🌐',
-  '🏠',
-  '💡',
-  '💳',
-  '🏦',
-  '💪',
-  '🧘',
-  '🎓',
-  '🛒',
-  '🚗',
-  '⭐',
-];
 
 const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'custom'];
 
@@ -347,29 +326,26 @@ export function SubscriptionForm({
         <Field label={strings.form.icon}>
           <View style={styles.iconRow}>
             <SubscriptionIcon name={values.name} icon={values.icon} size={48} />
-            <Input
-              value={values.icon}
-              onChangeText={(text) => set('icon', firstGrapheme(text))}
-              placeholder={strings.form.iconPlaceholder}
-              accessibilityLabel={strings.form.icon}
-              style={styles.flex}
-            />
             {values.icon !== '' && (
-              <TextButton label={strings.form.useLetter} onPress={() => set('icon', '')} />
+              <TextButton label={strings.form.iconAutomatic} onPress={() => set('icon', '')} />
             )}
           </View>
-          <View style={styles.suggestions}>
-            {QUICK_ICONS.map((emoji) => (
-              <Pressable
-                key={emoji}
-                onPress={() => set('icon', emoji)}
-                accessibilityRole="button"
-                accessibilityLabel={strings.form.useSuggestion(emoji)}
-                style={({ pressed }) => [styles.emoji, pressed && styles.pressed]}>
-                <ThemedText style={styles.emojiText}>{emoji}</ThemedText>
-              </Pressable>
-            ))}
-          </View>
+          <ColorSwatches
+            label={strings.form.iconBackground}
+            colors={ICON_COLORS}
+            value={iconColors(values.name, values.icon).background}
+            onChange={(background) =>
+              set('icon', formatIcon({ ...iconColors(values.name, values.icon), background }))
+            }
+          />
+          <ColorSwatches
+            label={strings.form.iconLetter}
+            colors={LETTER_COLORS}
+            value={iconColors(values.name, values.icon).letter}
+            onChange={(letter) =>
+              set('icon', formatIcon({ ...iconColors(values.name, values.icon), letter }))
+            }
+          />
         </Field>
 
         <Field label={strings.form.plan}>
@@ -597,6 +573,47 @@ export function Suggestions({
   );
 }
 
+/** A labelled row of colour circles; the chosen one gets a ring. */
+function ColorSwatches({
+  label,
+  colors,
+  value,
+  onChange,
+}: {
+  label: string;
+  colors: readonly string[];
+  value: string;
+  onChange: (color: string) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.stackedField}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <View style={styles.swatches}>
+        {colors.map((color) => {
+          const selected = color.toLowerCase() === value.toLowerCase();
+          return (
+            <Pressable
+              key={color}
+              onPress={() => onChange(color)}
+              hitSlop={Spacing.one}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${label} ${color}`}
+              style={[styles.swatchRing, { borderColor: selected ? theme.tint : 'transparent' }]}>
+              <View
+                style={[styles.swatch, { backgroundColor: color, borderColor: theme.separator }]}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
@@ -692,12 +709,21 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  emoji: {
-    padding: Spacing.one,
+  swatches: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.one,
   },
-  emojiText: {
-    fontSize: 24,
-    lineHeight: 32,
+  swatchRing: {
+    padding: 2,
+    borderRadius: 999,
+    borderWidth: 2,
+  },
+  swatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   suggestions: {
     flexDirection: 'row',

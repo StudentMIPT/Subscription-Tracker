@@ -369,7 +369,7 @@ export function totalSpent(
 
 // ---------- Icons ----------
 
-/** Background colors for letter icons; a name always gets the same one. */
+/** Background colours for letter icons. */
 export const ICON_COLORS = [
   '#E5484D',
   '#F76B15',
@@ -377,14 +377,26 @@ export const ICON_COLORS = [
   '#46A758',
   '#12A594',
   '#0090FF',
+  '#3E63DD',
   '#6E56CF',
   '#D6409F',
+  '#8D8D86',
+  '#1C2024',
 ] as const;
 
+/** Letter colours to pick from: white and near-black first, then the background colours. */
+export const LETTER_COLORS = ['#FFFFFF', '#1C2024', ...ICON_COLORS.slice(0, -1)] as const;
+
+export type IconColors = { background: string; letter: string };
+
+const HEX = /^#[0-9A-F]{6}$/i;
+
+/** The automatic background: one of `ICON_COLORS`, picked from the name so it stays the same. */
 export function iconColor(name: string): string {
   let hash = 0;
   for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.codePointAt(0)!) | 0;
-  return ICON_COLORS[Math.abs(hash) % ICON_COLORS.length];
+  // The last colour is near-black, kept for picking by hand.
+  return ICON_COLORS[Math.abs(hash) % (ICON_COLORS.length - 1)];
 }
 
 /** The first letter or digit of the name, upper case, or "?" for an empty name. */
@@ -393,17 +405,20 @@ export function iconLetter(name: string): string {
   return first ? first.toUpperCase() : '?';
 }
 
-/** The first emoji or character of typed text, so the field keeps a single icon. */
-export function firstGrapheme(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return '';
-  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
-  if (Segmenter) {
-    const first = new Segmenter(undefined, { granularity: 'grapheme' })
-      .segment(trimmed)
-      [Symbol.iterator]()
-      .next().value;
-    if (first) return first.segment;
-  }
-  return [...trimmed][0];
+/**
+ * Colours stored in a subscription's `icon` field as "#background/#letter". Empty, or anything
+ * else (such as an emoji saved by an earlier test build), means automatic.
+ */
+export function parseIcon(icon: string): IconColors | null {
+  const [background, letter] = icon.split('/');
+  return HEX.test(background ?? '') && HEX.test(letter ?? '') ? { background, letter } : null;
+}
+
+export function formatIcon(colors: IconColors): string {
+  return `${colors.background}/${colors.letter}`;
+}
+
+/** The colours to draw: the chosen ones, or the automatic background with a white letter. */
+export function iconColors(name: string, icon: string): IconColors {
+  return parseIcon(icon) ?? { background: iconColor(name), letter: '#FFFFFF' };
 }

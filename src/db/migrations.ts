@@ -208,7 +208,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   }
 
   if (version === 10) {
-    // An emoji the user picked as the icon; empty shows the first letter of the name.
+    // Icon colours the user picked, as "#background/#letter"; empty means automatic.
     await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN icon TEXT NOT NULL DEFAULT ''`);
     version = 11;
   }
