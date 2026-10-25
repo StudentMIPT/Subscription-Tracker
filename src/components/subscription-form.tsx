@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
+import { IconColorPicker } from '@/components/icon-color-picker';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
@@ -46,6 +47,7 @@ type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date' | 'startDat
 
 type FormValues = {
   name: string;
+  icon: string;
   plan: string;
   price: string;
   currency: string;
@@ -76,6 +78,7 @@ export function initialFormValues(
   if (!input) {
     return {
       name: '',
+      icon: '',
       plan: '',
       price: '',
       currency: defaults.currency ?? BASE_CURRENCY,
@@ -94,6 +97,7 @@ export function initialFormValues(
   }
   return {
     name: input.name,
+    icon: input.icon,
     plan: input.plan,
     price: formatAmountInput(input.amountMinor),
     currency: input.currency,
@@ -158,6 +162,7 @@ export function validateForm(
   return {
     input: {
       name,
+      icon: values.icon,
       plan: values.plan,
       amountMinor,
       currency: values.currency,
@@ -312,6 +317,14 @@ export function SubscriptionForm({
             returnKeyType="next"
           />
           <Suggestions options={serviceSuggestions} onPick={pickService} />
+        </Field>
+
+        <Field label={strings.form.icon}>
+          <IconColorPicker
+            name={values.name}
+            icon={values.icon}
+            onChange={(icon) => set('icon', icon)}
+          />
         </Field>
 
         <Field label={strings.form.plan}>
@@ -612,6 +625,14 @@ const styles = StyleSheet.create({
   notes: {
     minHeight: 88,
     textAlignVertical: 'top',
+  },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  flex: {
+    flex: 1,
   },
   suggestions: {
     flexDirection: 'row',

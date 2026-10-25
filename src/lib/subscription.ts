@@ -34,6 +34,8 @@ export const BILLING_PRESETS: Record<
 export type Subscription = {
   id: number;
   name: string;
+  /** An emoji shown as the icon, or empty for the first letter of the name. */
+  icon: string;
   /** Optional plan or tier, such as Pro or Family. Empty when not set. */
   plan: string;
   /** Price in minor units (cents), to avoid floating point errors. */
@@ -363,4 +365,60 @@ export function totalSpent(
   }
   add(sub, parseDateString(sub.planSince) ?? start, end);
   return [...totals.values()];
+}
+
+// ---------- Icons ----------
+
+/** Background colours for letter icons. */
+export const ICON_COLORS = [
+  '#E5484D',
+  '#F76B15',
+  '#FFC53D',
+  '#46A758',
+  '#12A594',
+  '#0090FF',
+  '#3E63DD',
+  '#6E56CF',
+  '#D6409F',
+  '#8D8D86',
+  '#1C2024',
+] as const;
+
+/** Letter colours to pick from: white and near-black first, then the background colours. */
+export const LETTER_COLORS = ['#FFFFFF', '#1C2024', ...ICON_COLORS.slice(0, -1)] as const;
+
+export type IconColors = { background: string; letter: string };
+
+const HEX = /^#[0-9A-F]{6}$/i;
+
+/** The automatic background: one of `ICON_COLORS`, picked from the name so it stays the same. */
+export function iconColor(name: string): string {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.codePointAt(0)!) | 0;
+  // The last colour is near-black, kept for picking by hand.
+  return ICON_COLORS[Math.abs(hash) % (ICON_COLORS.length - 1)];
+}
+
+/** The first letter or digit of the name, upper case, or "?" for an empty name. */
+export function iconLetter(name: string): string {
+  const first = [...name.trim()][0];
+  return first ? first.toUpperCase() : '?';
+}
+
+/**
+ * Colours stored in a subscription's `icon` field as "#background/#letter". Empty, or anything
+ * else (such as an emoji saved by an earlier test build), means automatic.
+ */
+export function parseIcon(icon: string): IconColors | null {
+  const [background, letter] = icon.split('/');
+  return HEX.test(background ?? '') && HEX.test(letter ?? '') ? { background, letter } : null;
+}
+
+export function formatIcon(colors: IconColors): string {
+  return `${colors.background}/${colors.letter}`;
+}
+
+/** The colours to draw: the chosen ones, or the automatic background with a white letter. */
+export function iconColors(name: string, icon: string): IconColors {
+  return parseIcon(icon) ?? { background: iconColor(name), letter: '#FFFFFF' };
 }

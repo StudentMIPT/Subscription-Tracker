@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -205,6 +205,12 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       UPDATE payment_methods SET type = 'eWallet' WHERE type = 'paypal';
     `);
     version = 10;
+  }
+
+  if (version === 10) {
+    // Icon colours the user picked, as "#background/#letter"; empty means automatic.
+    await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN icon TEXT NOT NULL DEFAULT ''`);
+    version = 11;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SubscriptionIcon } from '@/components/subscription-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -60,6 +61,9 @@ export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRo
         { backgroundColor: theme.backgroundElement },
         pressed && styles.pressed,
       ]}>
+      <View style={inactive && styles.inactive}>
+        <SubscriptionIcon name={subscription.name} icon={subscription.icon} />
+      </View>
       <View style={[styles.main, inactive && styles.inactive]}>
         <ThemedText numberOfLines={1}>{subscription.name}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
