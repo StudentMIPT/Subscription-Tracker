@@ -8,13 +8,20 @@ export type AppSettings = {
   defaultCurrency: string;
   /** Shown first in the currency picker, in this order. */
   favouriteCurrencies: string[];
+  /** Settings shows exchange rates as "1 X in" this currency; null means the default currency. */
+  rateCurrency: string | null;
 };
 
-const DEFAULTS: AppSettings = { defaultCurrency: BASE_CURRENCY, favouriteCurrencies: [] };
+const DEFAULTS: AppSettings = {
+  defaultCurrency: BASE_CURRENCY,
+  favouriteCurrencies: [],
+  rateCurrency: null,
+};
 
 const KEYS: Record<keyof AppSettings, string> = {
   defaultCurrency: 'default_currency',
   favouriteCurrencies: 'favourite_currencies',
+  rateCurrency: 'rate_currency',
 };
 
 export async function getAppSettings(db: SQLiteDatabase): Promise<AppSettings> {
@@ -34,6 +41,7 @@ export async function getAppSettings(db: SQLiteDatabase): Promise<AppSettings> {
   return {
     defaultCurrency: read('defaultCurrency'),
     favouriteCurrencies: read('favouriteCurrencies'),
+    rateCurrency: read('rateCurrency'),
   };
 }
 

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { pickCsv, shareCsv } from '@/backup/files';
 import { CategorySettings } from '@/components/category-settings';
+import { CurrencyPicker } from '@/components/currency-picker';
 import { CurrencySettings } from '@/components/currency-settings';
 import { PaymentMethodSettings } from '@/components/payment-method-settings';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +13,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { refreshLiveRates } from '@/db/live-rates';
+import { setAppSetting } from '@/db/settings';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
 import {
   useAppSettings,
@@ -24,7 +26,15 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
-import { parseRate } from '@/lib/currency';
+import {
+  crossRate,
+  parseRate,
+  roundRate,
+  rowRateCurrency,
+  storedRateFor,
+  withDefaultRates,
+  type Rates,
+} from '@/lib/currency';
 import { formatDay } from '@/lib/history';
 import type { LiveRates } from '@/lib/live-rates';
 import { toDateString } from '@/lib/subscription';
@@ -49,45 +59,67 @@ function Section({ title, hint, children }: { title: string; hint: string; child
 
 function RateRow({
   currency,
+  shown,
   custom,
   live,
+  rates,
 }: {
   currency: string;
-  custom: number | undefined;
+  /** The row reads "1 `currency` in `shown`". */
+  shown: string;
+  custom: Rates;
   live: LiveRates | null;
+  /** The rates in effect, per 1 USD. */
+  rates: Rates;
 }) {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const liveRate = live?.rates[currency];
+  // Rates are stored per 1 USD, so the row edits the rate of this currency, or of the shown one
+  // on the USD row.
+  const code = rowRateCurrency(currency, shown);
+  const liveRate = live?.rates[code];
   // What applies when you haven't typed a rate: the downloaded one, else the built-in one.
-  const fallback = liveRate ?? (DEFAULT_RATES[currency] as number | undefined);
-  const rate = custom ?? fallback;
-  const [text, setText] = useState(rate === undefined ? '' : String(rate));
+  const fallback = liveRate ?? (DEFAULT_RATES[code] as number | undefined);
+  const isCustom = custom[code] !== undefined;
+  const rate = crossRate(rates, currency, shown);
+  const fallbackRate =
+    fallback === undefined ? undefined : crossRate({ ...rates, [code]: fallback }, currency, shown);
+  const shownText = (value: number | undefined) =>
+    value === undefined ? '' : String(roundRate(value));
+  const [text, setText] = useState(shownText(rate));
   const [error, setError] = useState(false);
+  const label = strings.settings.rateLabel(currency, shown);
 
   async function save() {
     const value = parseRate(text);
-    if (value === null) {
+    const stored = value === null ? null : storedRateFor(currency, shown, value, rates);
+    if (value === null || stored === null) {
       setError(true);
       return;
     }
     setError(false);
-    await setCustomRate(db, currency, value === fallback ? null : value);
+    // The field shows a rounded rate; leaving it as is keeps the exact one.
+    if (text === shownText(rate)) return;
+    await setCustomRate(
+      db,
+      stored.currency,
+      text === shownText(fallbackRate) ? null : stored.perBase,
+    );
   }
 
   async function reset() {
-    setText(fallback === undefined ? '' : String(fallback));
+    setText(shownText(fallbackRate));
     setError(false);
-    await setCustomRate(db, currency, null);
+    await setCustomRate(db, code, null);
   }
 
   return (
     <View style={styles.rateBlock}>
       <View style={styles.rateRow}>
         <View style={styles.flex}>
-          <ThemedText>{strings.settings.rateLabel(BASE_CURRENCY, currency)}</ThemedText>
+          <ThemedText>{label}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {custom !== undefined
+            {isCustom
               ? strings.settings.rateCustom
               : liveRate !== undefined && live
                 ? strings.settings.rateLive(formatDay(live.date))
@@ -96,7 +128,7 @@ function RateRow({
                   : strings.settings.rateMissing}
           </ThemedText>
         </View>
-        {custom !== undefined && fallback !== undefined && (
+        {isCustom && fallback !== undefined && (
           <Pressable onPress={reset} accessibilityRole="button" hitSlop={Spacing.two}>
             <ThemedText type="small" style={{ color: theme.tint }}>
               {strings.settings.rateReset}
@@ -109,7 +141,7 @@ function RateRow({
           onBlur={save}
           keyboardType="decimal-pad"
           returnKeyType="done"
-          accessibilityLabel={strings.settings.rateLabel(BASE_CURRENCY, currency)}
+          accessibilityLabel={label}
           style={[styles.rateInput, { color: theme.text, backgroundColor: theme.background }]}
         />
       </View>
@@ -154,14 +186,16 @@ export default function SettingsScreen() {
   const [ratesBusy, setRatesBusy] = useState(false);
   const [ratesFailed, setRatesFailed] = useState(false);
   const categories = useCategoryTree();
-  const { currenciesInUse } = useFormOptions();
+  const { currenciesInUse, hasRate } = useFormOptions();
   const appSettings = useAppSettings();
   const paymentMethods = usePaymentMethods();
+  const shown = appSettings?.rateCurrency ?? appSettings?.defaultCurrency ?? BASE_CURRENCY;
+  const rates = withDefaultRates(custom ?? {}, live?.rates);
   // Currencies with a default rate, plus any your subscriptions use or you set a rate for.
   const rateCurrencies = [
     ...new Set([...Object.keys(DEFAULT_RATES), ...currenciesInUse, ...Object.keys(custom ?? {})]),
   ]
-    .filter((c) => c !== BASE_CURRENCY)
+    .filter((c) => c !== shown)
     .sort();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string[]>([]);
@@ -283,14 +317,29 @@ export default function SettingsScreen() {
               onPress={updateRates}
               disabled={ratesBusy}
             />
+            {appSettings && (
+              <View style={styles.rateBlock}>
+                <ThemedText type="smallBold">{strings.settings.rateCurrency}</ThemedText>
+                <CurrencyPicker
+                  label={strings.settings.rateCurrency}
+                  value={shown}
+                  onChange={(currency) => setAppSetting(db, 'rateCurrency', currency)}
+                  favourites={appSettings.favouriteCurrencies}
+                  inUse={currenciesInUse}
+                  hasRate={hasRate}
+                />
+              </View>
+            )}
             {custom &&
               rateCurrencies.map((currency) => (
                 <RateRow
-                  // Remount when new rates arrive so the field shows them.
-                  key={`${currency}-${live?.fetchedAt ?? ''}`}
+                  // Remount when the rates behind the row change so the field shows them.
+                  key={`${currency}-${shown}-${live?.fetchedAt ?? ''}-${custom[shown] ?? ''}`}
                   currency={currency}
-                  custom={custom[currency]}
+                  shown={shown}
+                  custom={custom}
                   live={live}
+                  rates={rates}
                 />
               ))}
           </Section>

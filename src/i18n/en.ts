@@ -215,7 +215,8 @@ export const strings = {
     rates: 'Exchange rates',
     ratesHint: (base: string) =>
       `Totals and analytics are in ${base}. Rates are downloaded once a day when you're online, and the last ones are kept for offline use. A rate you type always wins.`,
-    rateLabel: (base: string, currency: string) => `1 ${base} in ${currency}`,
+    rateCurrency: 'Show rates in',
+    rateLabel: (currency: string, shown: string) => `1 ${currency} in ${shown}`,
     rateDefault: 'built-in, approximate',
     rateLive: (date: string) => `market rate, ${date}`,
     rateMissing: 'not set, left out of totals',
