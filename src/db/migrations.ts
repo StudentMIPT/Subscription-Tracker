@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-const DATABASE_VERSION = 13;
+export const DATABASE_VERSION = 13;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {

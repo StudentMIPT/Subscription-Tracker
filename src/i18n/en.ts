@@ -235,7 +235,7 @@ export const strings = {
     liveRatesUpdate: 'Update rates now',
     liveRatesFailed: "Couldn't download rates. Check your connection and try again.",
     rateError: 'Enter a number above 0, like 92.5.',
-    backup: 'Backup',
+    backup: 'Spreadsheet (CSV)',
     backupHint:
       'Export saves all subscriptions, archived ones included, to a CSV file you can keep in Files or open in a spreadsheet. Import adds subscriptions from such a file.',
     export: 'Export to CSV',
@@ -253,6 +253,24 @@ export const strings = {
     errorLine: (line: number, message: string) => `Line ${line}: ${message}`,
     moreErrors: (n: number) => `…and ${n} more.`,
     ok: 'OK',
+  },
+  fullBackup: {
+    title: 'Full backup',
+    hint: 'Saves everything (subscriptions with their history, categories, payment methods, settings and rates) to one file. Restoring it replaces all data in the app, for example on a new phone.',
+    export: 'Save full backup',
+    restore: 'Restore from backup',
+    confirm: (date: string, subscriptions: number) =>
+      `Replace all data in the app with the backup from ${date} (${
+        subscriptions === 1 ? '1 subscription' : `${subscriptions} subscriptions`
+      })? This can't be undone.`,
+    replace: 'Replace all data',
+    cancel: 'Cancel',
+    restored: 'Backup restored.',
+    exportFailed: 'Could not save the backup. Try again.',
+    restoreFailed: 'Could not restore the backup. Nothing was changed.',
+    notBackup: 'This file is not a backup from this app.',
+    tooNew: 'This backup is from a newer version of the app. Update the app, then try again.',
+    damaged: (table: string) => `The backup is damaged (${table}).`,
   },
   csv: {
     empty: 'The file is empty.',

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { pickCsv, shareCsv } from '@/backup/files';
+import { pickFile, shareFile } from '@/backup/files';
 import { CategorySettings } from '@/components/category-settings';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { CurrencySettings } from '@/components/currency-settings';
@@ -13,7 +13,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
+import { exportFullBackup, restoreFullBackup } from '@/db/full-backup';
 import { refreshLiveRates } from '@/db/live-rates';
+import { DATABASE_VERSION } from '@/db/migrations';
 import { setAppSetting } from '@/db/settings';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
 import {
@@ -36,6 +38,7 @@ import {
   withDefaultRates,
   type Rates,
 } from '@/lib/currency';
+import { fullBackupToJson, parseFullBackup, type FullBackup } from '@/lib/full-backup';
 import { formatDay } from '@/lib/history';
 import type { LiveRates } from '@/lib/live-rates';
 import { toDateString } from '@/lib/subscription';
@@ -213,6 +216,57 @@ export default function SettingsScreen() {
     }
   }
 
+  const [pendingRestore, setPendingRestore] = useState<FullBackup | null>(null);
+  const [backupMessage, setBackupMessage] = useState('');
+
+  async function saveFullBackup() {
+    setBusy(true);
+    setBackupMessage('');
+    try {
+      const backup = await exportFullBackup(db);
+      await shareFile(
+        `subscriptions-backup-${toDateString(new Date())}.json`,
+        fullBackupToJson(backup),
+        'json',
+      );
+    } catch {
+      setBackupMessage(strings.fullBackup.exportFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pickFullBackup() {
+    setBusy(true);
+    setBackupMessage('');
+    setPendingRestore(null);
+    try {
+      const text = await pickFile('json');
+      if (text === null) return;
+      const { backup, error } = parseFullBackup(text, DATABASE_VERSION);
+      if (error !== null) setBackupMessage(error);
+      else setPendingRestore(backup);
+    } catch {
+      setBackupMessage(strings.fullBackup.notBackup);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRestore() {
+    if (!pendingRestore) return;
+    setBusy(true);
+    try {
+      await restoreFullBackup(db, pendingRestore);
+      setBackupMessage(strings.fullBackup.restored);
+    } catch {
+      setBackupMessage(strings.fullBackup.restoreFailed);
+    } finally {
+      setPendingRestore(null);
+      setBusy(false);
+    }
+  }
+
   async function exportCsv() {
     setBusy(true);
     setMessage([]);
@@ -222,7 +276,11 @@ export default function SettingsScreen() {
         setMessage([strings.settings.exportEmpty]);
         return;
       }
-      await shareCsv(`subscriptions-${toDateString(new Date())}.csv`, subscriptionsToCsv(subs));
+      await shareFile(
+        `subscriptions-${toDateString(new Date())}.csv`,
+        subscriptionsToCsv(subs),
+        'csv',
+      );
     } catch {
       setMessage([strings.settings.exportFailed]);
     } finally {
@@ -234,7 +292,7 @@ export default function SettingsScreen() {
     setBusy(true);
     setMessage([]);
     try {
-      const text = await pickCsv();
+      const text = await pickFile('csv');
       if (text === null) return;
       const { items, errors } = subscriptionsFromCsv(text, categories[0]?.name ?? 'Other');
       const existing = await listSubscriptions(db);
@@ -289,6 +347,40 @@ export default function SettingsScreen() {
 
           <Section title={strings.paymentMethods.title} hint={strings.paymentMethods.hint}>
             <PaymentMethodSettings methods={paymentMethods} />
+          </Section>
+
+          <Section title={strings.fullBackup.title} hint={strings.fullBackup.hint}>
+            <Button
+              label={busy ? strings.settings.working : strings.fullBackup.export}
+              onPress={saveFullBackup}
+              disabled={busy}
+            />
+            <Button label={strings.fullBackup.restore} onPress={pickFullBackup} disabled={busy} />
+            {pendingRestore && (
+              <View style={styles.confirm} accessibilityLiveRegion="polite">
+                <ThemedText type="small">
+                  {strings.fullBackup.confirm(
+                    formatDay(pendingRestore.exportedAt.slice(0, 10)),
+                    pendingRestore.tables.subscriptions?.length ?? 0,
+                  )}
+                </ThemedText>
+                <Button
+                  label={strings.fullBackup.replace}
+                  onPress={confirmRestore}
+                  disabled={busy}
+                />
+                <Button
+                  label={strings.fullBackup.cancel}
+                  onPress={() => setPendingRestore(null)}
+                  disabled={busy}
+                />
+              </View>
+            )}
+            {backupMessage !== '' && (
+              <ThemedText type="small" accessibilityLiveRegion="polite">
+                {backupMessage}
+              </ThemedText>
+            )}
           </Section>
 
           <Section title={strings.settings.backup} hint={strings.settings.backupHint}>
@@ -393,6 +485,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two + Spacing.one,
     borderRadius: Spacing.two,
+  },
+  confirm: {
+    gap: Spacing.two,
   },
   button: {
     alignItems: 'center',
