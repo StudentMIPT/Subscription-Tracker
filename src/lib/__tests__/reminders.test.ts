@@ -77,10 +77,16 @@ describe('remindersFor', () => {
 
 describe('reminder settings', () => {
   it('uses the days and time from Settings', () => {
-    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 7, hour: 20 };
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 7, hour: 20, minute: 45 };
     const [first] = remindersFor(sub({ nextChargeDate: '2026-11-18' }), now, settings);
-    expect(first.fireAt).toEqual(new Date(2026, 10, 11, 20));
+    expect(first.fireAt).toEqual(new Date(2026, 10, 11, 20, 45));
     expect(first.daysBefore).toBe(7);
+  });
+
+  it('accepts any number of days', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 10 };
+    const [first] = remindersFor(sub({ nextChargeDate: '2026-11-25' }), now, settings);
+    expect(first.fireAt).toEqual(new Date(2026, 10, 15, 9));
   });
 
   it('lets a subscription override the days or turn its reminders off', () => {

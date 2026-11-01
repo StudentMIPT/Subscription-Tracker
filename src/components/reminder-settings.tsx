@@ -3,22 +3,19 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
+import { DaysInput } from '@/components/days-input';
 import { ThemedText } from '@/components/themed-text';
+import { TimeField } from '@/components/time-field';
 import { Spacing } from '@/constants/theme';
 import { setAppSetting } from '@/db/settings';
 import { strings } from '@/i18n/en';
-import {
-  REMINDER_DAY_OPTIONS,
-  REMINDER_HOUR_OPTIONS,
-  type ReminderSettings as Settings,
-} from '@/lib/reminders';
+import type { ReminderSettings as Settings } from '@/lib/reminders';
 
 /** Reminders on or off, days before a charge or trial end, and time of day, for the Settings tab. */
 export function ReminderSettings({ settings }: { settings: Settings }) {
   const db = useSQLiteContext();
   const save = (patch: Partial<Settings>) =>
     setAppSetting(db, 'reminders', { ...settings, ...patch });
-  const days = REMINDER_DAY_OPTIONS.map(String);
 
   return (
     <View style={styles.container}>
@@ -31,27 +28,24 @@ export function ReminderSettings({ settings }: { settings: Settings }) {
       {settings.enabled && (
         <>
           <Group label={strings.reminders.chargeDays}>
-            <ChoiceChips
-              options={days}
-              value={String(settings.chargeDays)}
-              onChange={(value) => save({ chargeDays: Number(value) })}
-              label={(value) => strings.reminders.daysBefore(Number(value))}
+            <DaysInput
+              value={settings.chargeDays}
+              onChange={(chargeDays) => save({ chargeDays })}
+              accessibilityLabel={strings.reminders.chargeDays}
             />
           </Group>
           <Group label={strings.reminders.trialDays}>
-            <ChoiceChips
-              options={days}
-              value={String(settings.trialDays)}
-              onChange={(value) => save({ trialDays: Number(value) })}
-              label={(value) => strings.reminders.daysBefore(Number(value))}
+            <DaysInput
+              value={settings.trialDays}
+              onChange={(trialDays) => save({ trialDays })}
+              accessibilityLabel={strings.reminders.trialDays}
             />
           </Group>
-          <Group label={strings.reminders.time}>
-            <ChoiceChips
-              options={REMINDER_HOUR_OPTIONS.map(String)}
-              value={String(settings.hour)}
-              onChange={(value) => save({ hour: Number(value) })}
-              label={(value) => strings.reminders.hour(Number(value))}
+          <Group label={strings.reminders.timeLabel}>
+            <TimeField
+              value={{ hour: settings.hour, minute: settings.minute }}
+              onChange={({ hour, minute }) => save({ hour, minute })}
+              accessibilityLabel={strings.reminders.timeLabel}
             />
           </Group>
         </>

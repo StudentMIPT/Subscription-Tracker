@@ -16,6 +16,8 @@ export type ReminderSettings = {
   trialDays: number;
   /** Local hour of day reminders fire at, 0–23. */
   hour: number;
+  /** Minute of that hour, 0–59. */
+  minute: number;
 };
 
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
@@ -23,15 +25,14 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   chargeDays: 3,
   trialDays: 1,
   hour: 9,
+  minute: 0,
 };
 
 /** A subscription's `reminderDays` that turns its reminders off. */
 export const REMINDER_OFF = -1;
 
-/** Choices offered for days before a charge or trial end. */
-export const REMINDER_DAY_OPTIONS = [0, 1, 2, 3, 7] as const;
-/** Choices offered for the time of day. */
-export const REMINDER_HOUR_OPTIONS = [8, 9, 12, 18, 20] as const;
+/** The most days before a charge a reminder can be set to. */
+export const MAX_REMINDER_DAYS = 365;
 /** iOS keeps at most 64 pending local notifications per app; stay under it. */
 export const MAX_REMINDERS = 60;
 
@@ -46,12 +47,13 @@ export type Reminder = {
   daysBefore: number;
 };
 
-function reminderTime(chargeDate: Date, daysBefore: number, hour: number): Date {
+function reminderTime(chargeDate: Date, daysBefore: number, hour: number, minute: number): Date {
   return new Date(
     chargeDate.getFullYear(),
     chargeDate.getMonth(),
     chargeDate.getDate() - daysBefore,
     hour,
+    minute,
   );
 }
 
@@ -80,7 +82,7 @@ export function remindersFor(
 
   if (status === 'trial') {
     // The stored date is when the trial ends and the first payment happens.
-    const fireAt = reminderTime(anchor, trialDays, settings.hour);
+    const fireAt = reminderTime(anchor, trialDays, settings.hour, settings.minute);
     return fireAt > now
       ? [
           {
@@ -99,7 +101,7 @@ export function remindersFor(
   for (let i = 0; reminders.length < count && i <= count; i += 1) {
     const chargeDate = addInterval(anchor, i * sub.billingCount, sub.billingUnit);
     if (stop && chargeDate >= stop) break;
-    const fireAt = reminderTime(chargeDate, chargeDays, settings.hour);
+    const fireAt = reminderTime(chargeDate, chargeDays, settings.hour, settings.minute);
     // A charge whose reminder time has already passed is skipped.
     if (fireAt > now)
       reminders.push({

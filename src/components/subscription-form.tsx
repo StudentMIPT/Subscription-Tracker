@@ -13,6 +13,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { IconColorPicker } from '@/components/icon-color-picker';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { DateField } from '@/components/date-field';
+import { DaysInput } from '@/components/days-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY } from '@/constants/currency';
@@ -24,7 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { formatDay } from '@/lib/history';
 import { planPricesFor, type PriceLocation } from '@/lib/plan-prices';
-import { REMINDER_DAY_OPTIONS, REMINDER_OFF } from '@/lib/reminders';
+import { REMINDER_OFF } from '@/lib/reminders';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
@@ -46,19 +47,21 @@ import {
 
 const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'custom'];
 
-/** The Reminder chips: follow Settings, off, or a number of days before. */
-const REMINDER_CHOICES = ['default', 'off', ...REMINDER_DAY_OPTIONS.map(String)];
+/** The Reminder chips: follow Settings, off, or a custom number of days before. */
+const REMINDER_CHOICES = ['default', 'off', 'custom'];
+/** Days a custom reminder starts at. */
+const CUSTOM_REMINDER_DAYS = 3;
 
 function reminderChoice(days: number | null): string {
   if (days === null) return 'default';
   if (days === REMINDER_OFF) return 'off';
-  return String(days);
+  return 'custom';
 }
 
 function reminderDaysFor(choice: string): number | null {
   if (choice === 'default') return null;
   if (choice === 'off') return REMINDER_OFF;
-  return Number(choice);
+  return CUSTOM_REMINDER_DAYS;
 }
 
 type FormErrors = Partial<Record<'name' | 'price' | 'count' | 'date' | 'startDate', string>>;
@@ -532,15 +535,25 @@ export function SubscriptionForm({
           <ChoiceChips
             options={REMINDER_CHOICES}
             value={reminderChoice(values.reminderDays)}
-            onChange={(choice) => set('reminderDays', reminderDaysFor(choice))}
+            onChange={(choice) => {
+              if (choice !== reminderChoice(values.reminderDays))
+                set('reminderDays', reminderDaysFor(choice));
+            }}
             label={(choice) =>
               choice === 'default'
                 ? strings.form.reminderDefault
                 : choice === 'off'
                   ? strings.form.reminderOff
-                  : strings.reminders.daysBefore(Number(choice))
+                  : strings.form.reminderCustom
             }
           />
+          {values.reminderDays !== null && values.reminderDays !== REMINDER_OFF && (
+            <DaysInput
+              value={values.reminderDays}
+              onChange={(days) => set('reminderDays', days)}
+              accessibilityLabel={strings.form.reminder}
+            />
+          )}
         </Field>
 
         <Field label={strings.form.notes}>

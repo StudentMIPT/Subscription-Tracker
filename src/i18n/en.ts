@@ -75,6 +75,7 @@ export const strings = {
     reminder: 'Reminder',
     reminderDefault: 'As in Settings',
     reminderOff: 'Off',
+    reminderCustom: 'Custom days',
     notesPlaceholder: 'Shared with family, promo price until March…',
     archive: 'Archive',
     unarchive: 'Move back to list',
@@ -272,10 +273,14 @@ export const strings = {
     off: 'Off',
     chargeDays: 'Before a charge',
     trialDays: 'Before a trial ends',
-    time: 'Time',
+    timeLabel: 'Time',
     daysBefore: (n: number) =>
-      n === 0 ? 'Same day' : n === 1 ? '1 day before' : `${n} days before`,
-    hour: (hour: number) => `${hour}:00`,
+      n === 0 ? 'days before (same day)' : n === 1 ? 'day before' : 'days before',
+    time: (hour: number, minute: number) =>
+      new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
     charge: {
       title: (name: string, days: number) =>
         days === 0
