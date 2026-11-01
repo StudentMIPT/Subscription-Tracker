@@ -24,7 +24,14 @@ const KEYS: Record<keyof AppSettings, string> = {
   rateCurrency: 'rate_currency',
 };
 
-export async function getAppSettings(db: SQLiteDatabase): Promise<AppSettings> {
+/**
+ * The saved settings. Until you pick a default currency yourself, it is `fallbackCurrency` (the
+ * phone region's currency), or USD.
+ */
+export async function getAppSettings(
+  db: SQLiteDatabase,
+  fallbackCurrency?: string | null,
+): Promise<AppSettings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>(
     'SELECT key, value FROM app_settings',
   );
@@ -39,7 +46,10 @@ export async function getAppSettings(db: SQLiteDatabase): Promise<AppSettings> {
     }
   };
   return {
-    defaultCurrency: read('defaultCurrency'),
+    defaultCurrency:
+      stored[KEYS.defaultCurrency] === undefined && fallbackCurrency
+        ? fallbackCurrency
+        : read('defaultCurrency'),
     favouriteCurrencies: read('favouriteCurrencies'),
     rateCurrency: read('rateCurrency'),
   };

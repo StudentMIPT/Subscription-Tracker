@@ -17,11 +17,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { KNOWN_SERVICES } from '@/constants/known-services';
+import { PLAN_PRICES_AS_OF } from '@/constants/plan-prices';
 import type { CategoryNode } from '@/db/categories';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { formatDay } from '@/lib/history';
+import { planPricesFor, type PriceLocation } from '@/lib/plan-prices';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
@@ -194,6 +196,8 @@ type SubscriptionFormProps = {
   hasRate?: (currency: string) => boolean;
   /** Payment methods of other active subscriptions, offered as one-tap suggestions. */
   paymentMethods?: readonly string[];
+  /** Where suggested plan prices are for. */
+  priceLocation?: PriceLocation;
   /** Extra actions under the form, such as archive and delete. */
   footer?: ReactNode;
 };
@@ -208,6 +212,7 @@ export function SubscriptionForm({
   currenciesInUse,
   hasRate,
   paymentMethods = [],
+  priceLocation = { country: null, currency: BASE_CURRENCY },
   footer,
 }: SubscriptionFormProps) {
   const theme = useTheme();
@@ -247,6 +252,24 @@ export function SubscriptionForm({
         category: group.name,
         subcategory: group.subcategories.includes(service.subcategory) ? service.subcategory : '',
       }),
+    }));
+  };
+  // Labels like "Premium · 13.99 USD/month", mapped back to the plan they stand for.
+  const planPrices = new Map(
+    planPricesFor(values.name, priceLocation).map((p) => [
+      strings.form.planPrice(p.plan, p.price, p.currency, p.billing),
+      p,
+    ]),
+  );
+  const pickPlan = (label: string) => {
+    const picked = planPrices.get(label);
+    if (!picked) return;
+    setValues((current) => ({
+      ...current,
+      plan: picked.plan,
+      price: picked.price,
+      currency: picked.currency,
+      preset: picked.billing === 'year' ? 'yearly' : 'monthly',
     }));
   };
   const paymentSuggestions = values.paymentMethod.trim()
@@ -335,6 +358,14 @@ export function SubscriptionForm({
             accessibilityLabel={strings.form.plan}
             autoCapitalize="words"
           />
+          {planPrices.size > 0 && (
+            <>
+              <Suggestions options={[...planPrices.keys()]} onPick={pickPlan} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.form.planPricesHint(PLAN_PRICES_AS_OF)}
+              </ThemedText>
+            </>
+          )}
         </Field>
 
         <Field label={`${strings.form.price} (${values.currency})`} error={errors.price}>

@@ -214,4 +214,23 @@ describe('SubscriptionForm', () => {
     await fireEvent.press(screen.getByLabelText('Use Mir 2222'));
     expect(screen.getByLabelText('Payment method').props.value).toBe('Mir 2222');
   });
+
+  it('fills in a plan price from the chosen price list', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, { ...defaults, currency: 'RUB' })}
+        categories={[{ name: 'Video', subcategories: [] }]}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+        priceLocation={{ country: 'RU', currency: 'RUB' }}
+      />,
+    );
+
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'iCloud+');
+    await fireEvent.press(screen.getByLabelText('Use 200 GB · 149 RUB/month'));
+    expect(screen.getByLabelText('Plan (optional)').props.value).toBe('200 GB');
+    expect(screen.getByLabelText('Price').props.value).toBe('149');
+    expect(screen.getByText('Price (RUB)')).toBeTruthy();
+  });
 });
