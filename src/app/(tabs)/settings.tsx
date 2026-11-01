@@ -25,7 +25,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
 import { parseRate } from '@/lib/currency';
-import { LIVE_RATES_SOURCE, type LiveRates } from '@/lib/live-rates';
+import { formatDay } from '@/lib/history';
+import type { LiveRates } from '@/lib/live-rates';
 import { toDateString } from '@/lib/subscription';
 
 /** How many unreadable rows the import summary lists before "and N more". */
@@ -89,7 +90,7 @@ function RateRow({
             {custom !== undefined
               ? strings.settings.rateCustom
               : liveRate !== undefined && live
-                ? strings.settings.rateLive(LIVE_RATES_SOURCE, live.date)
+                ? strings.settings.rateLive(formatDay(live.date))
                 : fallback !== undefined
                   ? strings.settings.rateDefault
                   : strings.settings.rateMissing}
@@ -274,7 +275,7 @@ export default function SettingsScreen() {
               {ratesFailed
                 ? strings.settings.liveRatesFailed
                 : live
-                  ? strings.settings.liveRatesFrom(LIVE_RATES_SOURCE, live.date)
+                  ? strings.settings.liveRatesFrom(formatDay(live.date))
                   : strings.settings.liveRatesNone}
             </ThemedText>
             <Button

@@ -2,10 +2,7 @@
 import { BASE_CURRENCY, CURRENCIES } from '@/constants/currency';
 import type { Rates } from '@/lib/currency';
 
-/** Where the rates come from, shown in Settings. */
-export const LIVE_RATES_SOURCE = 'currency-api';
-
-/** The same daily file from two mirrors; the second is tried if the first fails. */
+/** currency-api's daily file of market rates, from two mirrors; the second is tried if the first fails. */
 export const LIVE_RATE_URLS = [
   `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${BASE_CURRENCY.toLowerCase()}.min.json`,
   `https://latest.currency-api.pages.dev/v1/currencies/${BASE_CURRENCY.toLowerCase()}.min.json`,
