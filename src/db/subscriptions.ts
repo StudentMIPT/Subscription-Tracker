@@ -215,23 +215,24 @@ export async function changePlan(
   notifyChanged();
 }
 
-export async function listPastPlans(db: SQLiteDatabase, id: number): Promise<PastPlan[]> {
-  const rows = await db.getAllAsync<{
-    plan: string;
-    amount_minor: number;
-    currency: string;
-    billing_count: number;
-    billing_unit: BillingUnit;
-    next_charge_date: string;
-    starts_on: string;
-    ends_on: string;
-    payment_method: string;
-  }>(
-    `SELECT plan, amount_minor, currency, billing_count, billing_unit, next_charge_date,
-      starts_on, ends_on, payment_method FROM past_plans WHERE subscription_id = ? ORDER BY ends_on DESC, id DESC`,
-    id,
-  );
-  return rows.map((row) => ({
+type PastPlanRow = {
+  subscription_id: number;
+  plan: string;
+  amount_minor: number;
+  currency: string;
+  billing_count: number;
+  billing_unit: BillingUnit;
+  next_charge_date: string;
+  starts_on: string;
+  ends_on: string;
+  payment_method: string;
+};
+
+const PAST_PLAN_COLUMNS = `subscription_id, plan, amount_minor, currency, billing_count, billing_unit,
+  next_charge_date, starts_on, ends_on, payment_method`;
+
+function toPastPlan(row: PastPlanRow): PastPlan {
+  return {
     plan: row.plan,
     amountMinor: row.amount_minor,
     currency: row.currency,
@@ -241,7 +242,29 @@ export async function listPastPlans(db: SQLiteDatabase, id: number): Promise<Pas
     nextChargeDate: row.next_charge_date,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
-  }));
+  };
+}
+
+export async function listPastPlans(db: SQLiteDatabase, id: number): Promise<PastPlan[]> {
+  const rows = await db.getAllAsync<PastPlanRow>(
+    `SELECT ${PAST_PLAN_COLUMNS} FROM past_plans WHERE subscription_id = ? ORDER BY ends_on DESC, id DESC`,
+    id,
+  );
+  return rows.map(toPastPlan);
+}
+
+/** Past plans of every subscription, by subscription id. */
+export async function listAllPastPlans(db: SQLiteDatabase): Promise<Map<number, PastPlan[]>> {
+  const rows = await db.getAllAsync<PastPlanRow>(
+    `SELECT ${PAST_PLAN_COLUMNS} FROM past_plans ORDER BY ends_on DESC, id DESC`,
+  );
+  const result = new Map<number, PastPlan[]>();
+  for (const row of rows) {
+    const list = result.get(row.subscription_id) ?? [];
+    list.push(toPastPlan(row));
+    result.set(row.subscription_id, list);
+  }
+  return result;
 }
 
 /** Everything that happened to a subscription, newest first. */

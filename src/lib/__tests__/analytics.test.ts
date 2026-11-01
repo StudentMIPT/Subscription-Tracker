@@ -1,4 +1,13 @@
-import { mostExpensive, totalsByCategory, upcomingByMonth } from '@/lib/analytics';
+import {
+  mostExpensive,
+  spendingByMonth,
+  spendingSummary,
+  topGroups,
+  totalsByCategory,
+  upcomingByMonth,
+} from '@/lib/analytics';
+import type { Charge } from '@/lib/ledger';
+import type { Converter } from '@/lib/rate-history';
 import type { Subscription } from '@/lib/subscription';
 
 function sub(overrides: Partial<Subscription>): Subscription {
@@ -78,5 +87,88 @@ describe('upcomingByMonth', () => {
     const weekly = sub({ amountMinor: 100, billingUnit: 'week', nextChargeDate: '2026-10-16' });
     // Oct 16, 23, 30
     expect(upcomingByMonth([weekly], today, 1)[0].totalMinor).toBe(300);
+  });
+});
+
+describe('spending over time', () => {
+  const charge = (overrides: Partial<Charge>): Charge => ({
+    subscriptionId: 1,
+    name: 'Netflix',
+    date: '2026-10-05',
+    amountMinor: 1200,
+    currency: 'USD',
+    category: 'Video',
+    subcategory: '',
+    paymentMethod: '',
+    billingCount: 1,
+    billingUnit: 'month',
+    logged: false,
+    ...overrides,
+  });
+  const same: Converter = (amount) => amount;
+
+  it('puts a paid charge in its own month', () => {
+    const months = spendingByMonth(
+      [charge({ date: '2026-02-10', amountMinor: 12000, billingUnit: 'year' })],
+      same,
+      {
+        from: new Date(2026, 0, 1),
+        months: 3,
+        mode: 'paid',
+      },
+    );
+    expect(months.map((m) => m.totalMinor)).toEqual([0, 12000, 0]);
+  });
+
+  it('spreads a yearly charge over the days it pays for', () => {
+    const months = spendingByMonth(
+      [charge({ date: '2026-01-01', amountMinor: 36500, billingUnit: 'year' })],
+      same,
+      { from: new Date(2026, 0, 1), months: 3, mode: 'spread' },
+    );
+    expect(months.map((m) => m.totalMinor)).toEqual([3100, 2800, 3100]);
+  });
+
+  it('groups and picks the biggest groups', () => {
+    const months = spendingByMonth(
+      [
+        charge({ category: 'Video', amountMinor: 500 }),
+        charge({ category: 'Music', amountMinor: 900 }),
+        charge({ category: 'Cloud', amountMinor: 100 }),
+      ],
+      same,
+      { from: new Date(2026, 9, 1), months: 1, mode: 'paid', groupOf: (c) => c.category },
+    );
+    expect(months[0].groups).toEqual({ Video: 500, Music: 900, Cloud: 100 });
+    expect(topGroups(months, 2)).toEqual(['Music', 'Video']);
+  });
+
+  it('summarises the last 12 months and compares with the year before', () => {
+    const charges = [
+      charge({ date: '2025-06-01', amountMinor: 1000 }),
+      charge({ date: '2026-01-01', amountMinor: 1000 }),
+      charge({ date: '2026-10-01', amountMinor: 2000 }),
+    ];
+    const summary = spendingSummary(charges, same, today, 'paid');
+    expect(summary.months).toHaveLength(12);
+    expect(summary.thisMonthMinor).toBe(2000);
+    expect(summary.last12Minor).toBe(3000);
+    expect(summary.previous12Minor).toBe(1000);
+    // Spending began 17 months ago, so the average uses all 12 months.
+    expect(summary.averageMinor).toBe(250);
+  });
+
+  it('averages over the months since spending began', () => {
+    const summary = spendingSummary(
+      [
+        charge({ date: '2026-09-01', amountMinor: 1000 }),
+        charge({ date: '2026-10-01', amountMinor: 1000 }),
+      ],
+      same,
+      today,
+      'paid',
+    );
+    expect(summary.averageMinor).toBe(1000);
+    expect(summary.previous12Minor).toBeNull();
   });
 });

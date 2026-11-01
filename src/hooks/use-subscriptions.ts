@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 
 import { BASE_CURRENCY } from '@/constants/currency';
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
-import { getLiveRates } from '@/db/live-rates';
-import { listPayments } from '@/db/payments';
+import { getLiveRates, listRateHistory } from '@/db/live-rates';
+import { listAllPayments, listPayments } from '@/db/payments';
 import { listPaymentMethods } from '@/db/payment-methods';
 import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
+  listAllPastPlans,
   listEvents,
   listPastPlans,
   listCustomRates,
@@ -17,7 +18,9 @@ import {
 } from '@/db/subscriptions';
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
+import type { LedgerInput } from '@/lib/ledger';
 import type { LiveRates } from '@/lib/live-rates';
+import type { RateSnapshot } from '@/lib/rate-history';
 import type { Payment } from '@/lib/payments';
 import { deviceRegion } from '@/lib/device-region';
 import { priceLocationFor, type PriceLocation } from '@/lib/plan-prices';
@@ -252,4 +255,65 @@ export function useFormOptions(): {
       region: deviceRegion(),
     }),
   };
+}
+
+/**
+ * Every subscription with its past plans and logged bills, for the charge ledger, or `null` while
+ * loading.
+ */
+export function useLedgerInputs(): LedgerInput[] | null {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [inputs, setInputs] = useState<LedgerInput[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listSubscriptions(db), listAllPastPlans(db), listAllPayments(db)]).then(
+      ([subscriptions, pastPlans, payments]) => {
+        if (!active) return;
+        setInputs(
+          subscriptions.map((subscription) => ({
+            subscription,
+            pastPlans: pastPlans.get(subscription.id) ?? [],
+            payments: payments.get(subscription.id) ?? [],
+          })),
+        );
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return inputs;
+}
+
+/** Every saved day of exchange rates, oldest first. Empty while loading. */
+export function useRateHistory(): RateSnapshot[] {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [history, setHistory] = useState<RateSnapshot[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    listRateHistory(db).then((rows) => {
+      if (active) setHistory(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, version]);
+
+  return history;
+}
+
+/**
+ * The currency totals and analytics are shown in: the Settings choice, else the default currency.
+ * USD when that currency has no exchange rate, since totals in it can't be worked out.
+ */
+export function useTotalsCurrency(): string {
+  const settings = useAppSettings();
+  const rates = useRates();
+  const chosen = settings?.totalsCurrency ?? settings?.defaultCurrency ?? BASE_CURRENCY;
+  return (rates[chosen] ?? 0) > 0 ? chosen : BASE_CURRENCY;
 }
