@@ -223,7 +223,7 @@ describe('SubscriptionForm', () => {
         categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
-        priceKey="RUB"
+        priceLocation={{ country: 'RU', currency: 'RUB' }}
       />,
     );
 

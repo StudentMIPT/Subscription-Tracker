@@ -1,49 +1,21 @@
 /** Picking a suggested plan price for a service. No React or database code here. */
 import { PLAN_PRICES, type ServicePlan } from '@/constants/plan-prices';
 
-/** Used when a service has no price for the default currency's country. */
-const FALLBACK_CURRENCY = 'USD';
+/** Used when neither your country nor your currency's country has a price. */
+const FALLBACK_COUNTRY = 'US';
 
-/** Euro countries; prices for them use the German price list. */
-const EURO_REGIONS = new Set(
-  'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' '),
-);
-
-/** The other countries the price list covers, by region code. */
-const REGION_PRICE_KEYS: Record<string, string> = {
-  US: 'USD',
-  GB: 'GBP',
-  RU: 'RUB',
-  KZ: 'KZT',
-  TR: 'TRY',
-  GE: 'GEL',
-  AM: 'AMD',
-  AE: 'AED',
+/** The country whose prices stand in for a currency when your own country has none. */
+const CURRENCY_COUNTRIES: Record<string, string> = {
+  USD: 'US',
+  EUR: 'DE',
+  GBP: 'GB',
+  RUB: 'RU',
+  KZT: 'KZ',
+  TRY: 'TR',
+  GEL: 'GE',
+  AMD: 'AM',
+  AED: 'AE',
 };
-
-/**
- * Which price list fits the phone's region (like "GE" or "DE"), or null when the list doesn't
- * cover that country.
- */
-export function priceKeyForRegion(region: string | null | undefined): string | null {
-  if (!region) return null;
-  const code = region.toUpperCase();
-  if (EURO_REGIONS.has(code)) return 'EUR';
-  return REGION_PRICE_KEYS[code] ?? null;
-}
-
-/**
- * The price list to suggest from: the phone's region until you choose a default currency
- * yourself, then the country of that currency.
- */
-export function priceKeyFor(options: {
-  defaultCurrency: string;
-  defaultCurrencyChosen: boolean;
-  region: string | null | undefined;
-}): string {
-  if (options.defaultCurrencyChosen) return options.defaultCurrency;
-  return priceKeyForRegion(options.region) ?? options.defaultCurrency;
-}
 
 export type PlanPrice = {
   plan: string;
@@ -53,19 +25,42 @@ export type PlanPrice = {
   currency: string;
 };
 
+/** Where to price plans for: a country (region code) if known, and the default currency. */
+export type PriceLocation = { country: string | null; currency: string };
+
 /**
- * Suggested plans for a service, priced for the country of `defaultCurrency` (RUB → Russia,
- * EUR → Germany…). A plan with no price there falls back to its US price. Empty for services
- * the list doesn't cover.
+ * Suggested plans for a service. Each plan is priced for `country`, else for the country of
+ * `currency` (EUR → Germany…), else for the US. Empty for services the list doesn't cover.
  */
-export function planPricesFor(service: string, defaultCurrency: string): PlanPrice[] {
+export function planPricesFor(service: string, where: PriceLocation): PlanPrice[] {
   const key = service.trim().toLowerCase();
   const entry = Object.entries(PLAN_PRICES).find(([name]) => name.toLowerCase() === key);
   if (!entry) return [];
+  const countries = [
+    where.country?.toUpperCase(),
+    CURRENCY_COUNTRIES[where.currency],
+    FALLBACK_COUNTRY,
+  ];
   return entry[1].flatMap((plan) => {
-    const local = plan.prices[defaultCurrency] ?? plan.prices[FALLBACK_CURRENCY];
+    const code = countries.find((c) => c && plan.prices[c]);
+    const local = code ? plan.prices[code] : undefined;
     return local
       ? [{ plan: plan.plan, billing: plan.billing, price: local.price, currency: local.currency }]
       : [];
   });
+}
+
+/**
+ * The phone's country counts while the default currency is still the one that comes with it;
+ * once you choose another currency, prices follow that currency's country instead.
+ */
+export function priceLocationFor(options: {
+  defaultCurrency: string;
+  region: { country: string | null; currency: string | null };
+}): PriceLocation {
+  const { defaultCurrency, region } = options;
+  return {
+    country: region.currency === defaultCurrency ? region.country : null,
+    currency: defaultCurrency,
+  };
 }

@@ -23,7 +23,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { formatDay } from '@/lib/history';
-import { planPricesFor } from '@/lib/plan-prices';
+import { planPricesFor, type PriceLocation } from '@/lib/plan-prices';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
@@ -196,8 +196,8 @@ type SubscriptionFormProps = {
   hasRate?: (currency: string) => boolean;
   /** Payment methods of other active subscriptions, offered as one-tap suggestions. */
   paymentMethods?: readonly string[];
-  /** Suggested plan prices come from this price list (a currency standing for its country). */
-  priceKey?: string;
+  /** Where suggested plan prices are for. */
+  priceLocation?: PriceLocation;
   /** Extra actions under the form, such as archive and delete. */
   footer?: ReactNode;
 };
@@ -212,7 +212,7 @@ export function SubscriptionForm({
   currenciesInUse,
   hasRate,
   paymentMethods = [],
-  priceKey = BASE_CURRENCY,
+  priceLocation = { country: null, currency: BASE_CURRENCY },
   footer,
 }: SubscriptionFormProps) {
   const theme = useTheme();
@@ -256,7 +256,7 @@ export function SubscriptionForm({
   };
   // Labels like "Premium · 13.99 USD/month", mapped back to the plan they stand for.
   const planPrices = new Map(
-    planPricesFor(values.name, priceKey).map((p) => [
+    planPricesFor(values.name, priceLocation).map((p) => [
       strings.form.planPrice(p.plan, p.price, p.currency, p.billing),
       p,
     ]),

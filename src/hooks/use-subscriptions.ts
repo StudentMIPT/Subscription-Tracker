@@ -1,4 +1,3 @@
-import { getLocales } from 'expo-localization';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
@@ -6,7 +5,7 @@ import { BASE_CURRENCY } from '@/constants/currency';
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
 import { getLiveRates } from '@/db/live-rates';
 import { listPaymentMethods } from '@/db/payment-methods';
-import { getAppSettings, type LoadedAppSettings } from '@/db/settings';
+import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
   getSubscription,
   listEvents,
@@ -18,7 +17,8 @@ import {
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
 import type { LiveRates } from '@/lib/live-rates';
-import { priceKeyFor } from '@/lib/plan-prices';
+import { deviceRegion } from '@/lib/device-region';
+import { priceLocationFor, type PriceLocation } from '@/lib/plan-prices';
 import type { PaymentMethod } from '@/lib/payment-methods';
 import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
 
@@ -174,15 +174,18 @@ export function usePaymentMethods(): PaymentMethod[] {
   return methods;
 }
 
-/** App-wide choices from Settings, or `null` while loading. */
-export function useAppSettings(): LoadedAppSettings | null {
+/**
+ * App-wide choices from Settings, or `null` while loading. The default currency follows the
+ * phone's region until you pick one.
+ */
+export function useAppSettings(): AppSettings | null {
   const db = useSQLiteContext();
   const version = useChangeVersion();
-  const [settings, setSettings] = useState<LoadedAppSettings | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
 
   useEffect(() => {
     let active = true;
-    getAppSettings(db).then((value) => {
+    getAppSettings(db, deviceRegion().currency).then((value) => {
       if (active) setSettings(value);
     });
     return () => {
@@ -203,7 +206,7 @@ export function useFormOptions(): {
   currenciesInUse: string[];
   hasRate: (currency: string) => boolean;
   paymentMethods: string[];
-  priceKey: string;
+  priceLocation: PriceLocation;
 } {
   const subscriptions = useSubscriptions();
   const settings = useAppSettings();
@@ -223,10 +226,9 @@ export function useFormOptions(): {
     currenciesInUse,
     hasRate: (currency) => (rates[currency] ?? 0) > 0,
     paymentMethods,
-    priceKey: priceKeyFor({
+    priceLocation: priceLocationFor({
       defaultCurrency: settings?.defaultCurrency ?? BASE_CURRENCY,
-      defaultCurrencyChosen: settings?.defaultCurrencyChosen ?? false,
-      region: getLocales()[0]?.regionCode,
+      region: deviceRegion(),
     }),
   };
 }
