@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
+import { PaymentLog } from '@/components/payment-log';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
 import { HistoryList, PlanHistory, TotalSpent } from '@/components/subscription-history';
 import { ThemedText } from '@/components/themed-text';
@@ -18,10 +19,12 @@ import {
   useCategoryTree,
   useFormOptions,
   useHistory,
+  usePayments,
   useSubscription,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
+import { paymentsSpent } from '@/lib/payments';
 import { toDateString, totalSpent, upcomingChargeDate } from '@/lib/subscription';
 
 export default function EditSubscriptionScreen() {
@@ -33,6 +36,7 @@ export default function EditSubscriptionScreen() {
   const categories = useCategoryTree();
   const formOptions = useFormOptions();
   const { pastPlans, events } = useHistory(subscriptionId);
+  const payments = usePayments(subscriptionId);
 
   if (subscription === undefined || categories.length === 0) {
     return (
@@ -70,12 +74,16 @@ export default function EditSubscriptionScreen() {
 
   // Show the next charge that is still ahead, not a date that has already passed.
   const nextCharge = upcomingChargeDate(subscription, new Date());
-  const spending = totalSpent(subscription, pastPlans, new Date());
+  // Bills with a varying amount count what was logged, not the usual amount times charges.
+  const fromBills = subscription.variableAmount && payments.length > 0;
+  const spending = fromBills
+    ? paymentsSpent(payments, new Date())
+    : totalSpent(subscription, pastPlans, new Date());
 
   return (
     <SubscriptionForm
       // A plan change replaces price and billing, so start the form over with the new values.
-      key={`${subscription.planSince}-${pastPlans.length}`}
+      key={`${subscription.planSince}-${pastPlans.length}-${subscription.amountMinor}`}
       title={strings.form.editTitle}
       initialValues={initialFormValues(
         {
@@ -109,7 +117,16 @@ export default function EditSubscriptionScreen() {
             ]}>
             <ThemedText style={{ color: theme.tint }}>{strings.changePlan.button}</ThemedText>
           </Pressable>
-          {spending && <TotalSpent spending={spending} since={subscription.startDate} />}
+          {subscription.variableAmount && (
+            <PaymentLog subscription={subscription} payments={payments} />
+          )}
+          {spending && (
+            <TotalSpent
+              spending={spending}
+              since={fromBills ? payments[payments.length - 1].paidOn : subscription.startDate}
+              hint={fromBills ? strings.payments.spentHint : undefined}
+            />
+          )}
           <PlanHistory pastPlans={pastPlans} />
           <HistoryList entries={events} />
           <Pressable

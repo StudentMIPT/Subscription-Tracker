@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-export const DATABASE_VERSION = 13;
+export const DATABASE_VERSION = 14;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -229,6 +229,22 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     // Days before a charge to remind for this subscription: NULL follows Settings, -1 is off.
     await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN reminder_days INTEGER`);
     version = 13;
+  }
+
+  if (version === 13) {
+    // Bills whose amount differs every time, like electricity, and the payments logged for them.
+    await db.execAsync(`
+      ALTER TABLE subscriptions ADD COLUMN variable_amount INTEGER NOT NULL DEFAULT 0;
+      CREATE TABLE IF NOT EXISTS payments (
+        id INTEGER PRIMARY KEY NOT NULL,
+        subscription_id INTEGER NOT NULL REFERENCES subscriptions (id) ON DELETE CASCADE,
+        paid_on TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `);
+    version = 14;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

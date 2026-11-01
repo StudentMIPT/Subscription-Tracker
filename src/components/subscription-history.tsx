@@ -19,7 +19,15 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-export function TotalSpent({ spending, since }: { spending: Spending[]; since: string }) {
+export function TotalSpent({
+  spending,
+  since,
+  hint = strings.form.spentHint,
+}: {
+  spending: Spending[];
+  since: string;
+  hint?: string;
+}) {
   const charges = spending.reduce((sum, s) => sum + s.charges, 0);
   const amount =
     spending.length === 0
@@ -29,7 +37,7 @@ export function TotalSpent({ spending, since }: { spending: Spending[]; since: s
     <Card title={strings.form.spentTitle}>
       <ThemedText>{strings.form.spent(amount, charges, formatDay(since))}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {strings.form.spentHint}
+        {hint}
       </ThemedText>
     </Card>
   );

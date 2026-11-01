@@ -32,7 +32,8 @@ async function ensurePermission(): Promise<boolean> {
 }
 
 function content(reminder: Reminder, sub: Subscription): Notifications.NotificationContentInput {
-  const price = formatMoney(sub.amountMinor, sub.currency);
+  const amount = formatMoney(sub.amountMinor, sub.currency);
+  const price = sub.variableAmount ? strings.payments.approx(amount) : amount;
   const date = reminder.chargeDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const text = reminder.kind === 'trial' ? strings.reminders.trial : strings.reminders.charge;
   return {

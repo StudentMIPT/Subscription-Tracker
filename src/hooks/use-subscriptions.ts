@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
 import { getLiveRates } from '@/db/live-rates';
+import { listPayments } from '@/db/payments';
 import { listPaymentMethods } from '@/db/payment-methods';
 import { getAppSettings, type AppSettings } from '@/db/settings';
 import {
@@ -17,6 +18,7 @@ import {
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
 import type { LiveRates } from '@/lib/live-rates';
+import type { Payment } from '@/lib/payments';
 import { deviceRegion } from '@/lib/device-region';
 import { priceLocationFor, type PriceLocation } from '@/lib/plan-prices';
 import type { PaymentMethod } from '@/lib/payment-methods';
@@ -68,6 +70,25 @@ export function useSubscription(id: number): Subscription | null | undefined {
   }, [db, id, version]);
 
   return item;
+}
+
+/** Bills logged for one subscription, newest first. */
+export function usePayments(id: number): Payment[] {
+  const db = useSQLiteContext();
+  const version = useChangeVersion();
+  const [payments, setPayments] = useState<Payment[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    listPayments(db, id).then((rows) => {
+      if (active) setPayments(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, id, version]);
+
+  return payments;
 }
 
 /** Past plans and the change log of one subscription, newest first. */

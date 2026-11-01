@@ -7,6 +7,7 @@ const before: Subscription = {
   plan: 'Pro',
   icon: '',
   reminderDays: null,
+  variableAmount: false,
   amountMinor: 2000,
   currency: 'USD',
   billingCount: 1,

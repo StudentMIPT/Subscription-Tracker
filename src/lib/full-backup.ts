@@ -10,6 +10,7 @@ export const BACKUP_TABLES = [
   'subscriptions',
   'past_plans',
   'subscription_events',
+  'payments',
   'categories',
   'payment_methods',
   'app_settings',

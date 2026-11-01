@@ -52,6 +52,10 @@ export const strings = {
     planPricesHint: (asOf: string) =>
       `Approximate prices as of ${asOf}. Tap one to fill in the plan and price, then check it against your receipt.`,
     price: 'Price',
+    usualAmount: 'Usual amount',
+    variableAmount: 'Amount changes every bill',
+    variableAmountHint:
+      'For bills like electricity or water. Log each bill below once saved; the usual amount then follows your recent bills.',
     currency: 'Currency',
     billing: 'Billing period',
     every: 'Every',
@@ -253,6 +257,21 @@ export const strings = {
     errorLine: (line: number, message: string) => `Line ${line}: ${message}`,
     moreErrors: (n: number) => `…and ${n} more.`,
     ok: 'OK',
+  },
+  payments: {
+    title: 'Bills',
+    hint: "The usual amount is last year's bill for the same month when known, otherwise the average of your last 3 bills.",
+    log: 'Log a bill',
+    amount: 'Amount',
+    date: 'Paid on',
+    save: 'Save',
+    cancel: 'Cancel',
+    delete: 'Delete',
+    amountError: 'Enter an amount like 45.20.',
+    empty: 'No bills logged yet.',
+    estimate: (amount: string) => `Next bill ≈ ${amount}`,
+    spentHint: 'The sum of the bills you logged.',
+    approx: (amount: string) => `≈ ${amount}`,
   },
   fullBackup: {
     title: 'Full backup',
