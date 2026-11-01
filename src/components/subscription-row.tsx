@@ -71,7 +71,11 @@ export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRo
         </ThemedText>
       </View>
       <View style={[styles.side, inactive && styles.inactive]}>
-        <ThemedText>{formatMoney(subscription.amountMinor, subscription.currency)}</ThemedText>
+        <ThemedText>
+          {subscription.variableAmount
+            ? strings.payments.approx(formatMoney(subscription.amountMinor, subscription.currency))
+            : formatMoney(subscription.amountMinor, subscription.currency)}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {chargeLabel(subscription, today)}
         </ThemedText>

@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   TextInput,
   View,
   type TextInputProps,
@@ -92,6 +93,8 @@ type FormValues = {
   notes: string;
   /** `null` follows Settings; `REMINDER_OFF` turns reminders off. */
   reminderDays: number | null;
+  /** The amount differs every bill; the price is then the usual amount. */
+  variableAmount: boolean;
 };
 
 export function initialFormValues(
@@ -117,6 +120,7 @@ export function initialFormValues(
       paymentMethod: '',
       notes: '',
       reminderDays: null,
+      variableAmount: false,
     };
   }
   return {
@@ -138,6 +142,7 @@ export function initialFormValues(
     paymentMethod: input.paymentMethod,
     notes: input.notes,
     reminderDays: input.reminderDays,
+    variableAmount: input.variableAmount,
   };
 }
 
@@ -202,6 +207,7 @@ export function validateForm(
       statusSince: stopsPaying(values.status) ? values.statusSince : '',
       notes: values.notes,
       reminderDays: values.reminderDays,
+      variableAmount: values.variableAmount,
     },
   };
 }
@@ -392,7 +398,9 @@ export function SubscriptionForm({
           )}
         </Field>
 
-        <Field label={`${strings.form.price} (${values.currency})`} error={errors.price}>
+        <Field
+          label={`${values.variableAmount ? strings.form.usualAmount : strings.form.price} (${values.currency})`}
+          error={errors.price}>
           <Input
             value={values.price}
             onChangeText={(text) => set('price', text)}
@@ -400,6 +408,19 @@ export function SubscriptionForm({
             accessibilityLabel={strings.form.price}
             keyboardType="decimal-pad"
           />
+          <View style={styles.switchRow}>
+            <View style={styles.flex}>
+              <ThemedText>{strings.form.variableAmount}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.form.variableAmountHint}
+              </ThemedText>
+            </View>
+            <Switch
+              value={values.variableAmount}
+              onValueChange={(variableAmount) => set('variableAmount', variableAmount)}
+              accessibilityLabel={strings.form.variableAmount}
+            />
+          </View>
         </Field>
 
         <Field label={strings.form.currency}>
@@ -669,6 +690,11 @@ export function HeaderButton({
 }
 
 const styles = StyleSheet.create({
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
   container: {
     flex: 1,
   },

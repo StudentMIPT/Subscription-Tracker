@@ -9,6 +9,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     plan: '',
     icon: '',
     reminderDays: null,
+    variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,
@@ -91,6 +92,7 @@ describe('subscriptions CSV', () => {
         statusSince: '',
         notes: '',
         reminderDays: null,
+        variableAmount: false,
         archived: false,
       },
     ]);

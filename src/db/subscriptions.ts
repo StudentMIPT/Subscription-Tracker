@@ -37,11 +37,12 @@ type SubscriptionRow = {
   plan_since: string;
   notes: string;
   reminder_days: number | null;
+  variable_amount: number;
   archived: number;
 };
 
 const COLUMNS = `id, name, icon, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date, start_date,
-  category, subcategory, payment_method, status, status_since, plan_since, notes, reminder_days, archived`;
+  category, subcategory, payment_method, status, status_since, plan_since, notes, reminder_days, variable_amount, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
   return {
@@ -63,6 +64,7 @@ function fromRow(row: SubscriptionRow): Subscription {
     planSince: row.plan_since,
     notes: row.notes,
     reminderDays: row.reminder_days,
+    variableAmount: row.variable_amount === 1,
     archived: row.archived === 1,
   };
 }
@@ -85,6 +87,7 @@ function toParams(input: SubscriptionInput) {
     input.subcategory,
     input.icon,
     input.reminderDays,
+    input.variableAmount ? 1 : 0,
   ];
 }
 
@@ -125,8 +128,8 @@ export async function createSubscription(
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
       next_charge_date, category, payment_method, status, notes, plan, start_date, status_since,
-      subcategory, icon, reminder_days)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      subcategory, icon, reminder_days, variable_amount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
   await addEvent(db, result.lastInsertRowId, { kind: 'created' });
@@ -144,7 +147,7 @@ export async function updateSubscription(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
       notes = ?, plan = ?, start_date = ?, status_since = ?, subcategory = ?, icon = ?,
-      reminder_days = ?, updated_at = datetime('now')
+      reminder_days = ?, variable_amount = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
@@ -284,6 +287,7 @@ export async function deleteSubscription(db: SQLiteDatabase, id: number): Promis
   // Foreign keys are off by default in SQLite, so remove the history explicitly.
   await db.runAsync('DELETE FROM past_plans WHERE subscription_id = ?', id);
   await db.runAsync('DELETE FROM subscription_events WHERE subscription_id = ?', id);
+  await db.runAsync('DELETE FROM payments WHERE subscription_id = ?', id);
   await db.runAsync('DELETE FROM subscriptions WHERE id = ?', id);
   notifyChanged();
 }
@@ -312,8 +316,8 @@ export async function importSubscriptions(
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
           next_charge_date, category, payment_method, status, notes, plan, start_date,
-          status_since, subcategory, icon, reminder_days, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          status_since, subcategory, icon, reminder_days, variable_amount, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }

@@ -32,6 +32,7 @@ export const CSV_COLUMNS = [
   'status_since',
   'notes',
   'reminder_days',
+  'variable_amount',
   'archived',
 ] as const;
 
@@ -74,6 +75,7 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
           : s.reminderDays === REMINDER_OFF
             ? 'off'
             : String(s.reminderDays),
+      variable_amount: s.variableAmount ? 'yes' : 'no',
       archived: s.archived ? 'yes' : 'no',
     };
     return CSV_COLUMNS.map((column) => values[column]);
@@ -160,6 +162,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       statusSince,
       notes: get('notes'),
       reminderDays: parseReminderDays(get('reminder_days')),
+      variableAmount: ['yes', 'true', '1'].includes(get('variable_amount').toLowerCase()),
       archived,
     });
   });
