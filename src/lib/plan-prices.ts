@@ -4,6 +4,47 @@ import { PLAN_PRICES, type ServicePlan } from '@/constants/plan-prices';
 /** Used when a service has no price for the default currency's country. */
 const FALLBACK_CURRENCY = 'USD';
 
+/** Euro countries; prices for them use the German price list. */
+const EURO_REGIONS = new Set(
+  'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' '),
+);
+
+/** The other countries the price list covers, by region code. */
+const REGION_PRICE_KEYS: Record<string, string> = {
+  US: 'USD',
+  GB: 'GBP',
+  RU: 'RUB',
+  KZ: 'KZT',
+  TR: 'TRY',
+  GE: 'GEL',
+  AM: 'AMD',
+  AE: 'AED',
+};
+
+/**
+ * Which price list fits the phone's region (like "GE" or "DE"), or null when the list doesn't
+ * cover that country.
+ */
+export function priceKeyForRegion(region: string | null | undefined): string | null {
+  if (!region) return null;
+  const code = region.toUpperCase();
+  if (EURO_REGIONS.has(code)) return 'EUR';
+  return REGION_PRICE_KEYS[code] ?? null;
+}
+
+/**
+ * The price list to suggest from: the phone's region until you choose a default currency
+ * yourself, then the country of that currency.
+ */
+export function priceKeyFor(options: {
+  defaultCurrency: string;
+  defaultCurrencyChosen: boolean;
+  region: string | null | undefined;
+}): string {
+  if (options.defaultCurrencyChosen) return options.defaultCurrency;
+  return priceKeyForRegion(options.region) ?? options.defaultCurrency;
+}
+
 export type PlanPrice = {
   plan: string;
   billing: ServicePlan['billing'];

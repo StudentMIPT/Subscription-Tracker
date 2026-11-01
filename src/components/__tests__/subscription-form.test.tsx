@@ -215,7 +215,7 @@ describe('SubscriptionForm', () => {
     expect(screen.getByLabelText('Payment method').props.value).toBe('Mir 2222');
   });
 
-  it('fills in a plan price for the country of the default currency', async () => {
+  it('fills in a plan price from the chosen price list', async () => {
     await render(
       <SubscriptionForm
         title="New subscription"
@@ -223,7 +223,7 @@ describe('SubscriptionForm', () => {
         categories={[{ name: 'Video', subcategories: [] }]}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
-        defaultCurrency="RUB"
+        priceKey="RUB"
       />,
     );
 

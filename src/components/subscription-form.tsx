@@ -196,8 +196,8 @@ type SubscriptionFormProps = {
   hasRate?: (currency: string) => boolean;
   /** Payment methods of other active subscriptions, offered as one-tap suggestions. */
   paymentMethods?: readonly string[];
-  /** Suggested plan prices are for this currency's country. */
-  defaultCurrency?: string;
+  /** Suggested plan prices come from this price list (a currency standing for its country). */
+  priceKey?: string;
   /** Extra actions under the form, such as archive and delete. */
   footer?: ReactNode;
 };
@@ -212,7 +212,7 @@ export function SubscriptionForm({
   currenciesInUse,
   hasRate,
   paymentMethods = [],
-  defaultCurrency = BASE_CURRENCY,
+  priceKey = BASE_CURRENCY,
   footer,
 }: SubscriptionFormProps) {
   const theme = useTheme();
@@ -256,7 +256,7 @@ export function SubscriptionForm({
   };
   // Labels like "Premium · 13.99 USD/month", mapped back to the plan they stand for.
   const planPrices = new Map(
-    planPricesFor(values.name, defaultCurrency).map((p) => [
+    planPricesFor(values.name, priceKey).map((p) => [
       strings.form.planPrice(p.plan, p.price, p.currency, p.billing),
       p,
     ]),
