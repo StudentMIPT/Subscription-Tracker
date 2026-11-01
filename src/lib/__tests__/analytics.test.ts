@@ -7,6 +7,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     name: 'Netflix',
     plan: '',
     icon: '',
+    reminderDays: null,
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,

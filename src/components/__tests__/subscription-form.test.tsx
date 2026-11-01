@@ -123,6 +123,24 @@ describe('SubscriptionForm', () => {
     expect(screen.getByLabelText('Every')).toBeOnTheScreen();
   });
 
+  it('takes an exact number of days for a custom reminder', async () => {
+    await render(
+      <SubscriptionForm
+        title="New subscription"
+        initialValues={initialFormValues(null, defaults)}
+        categories={[]}
+        onSubmit={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByLabelText('Reminder')).toBeNull();
+    await fireEvent.press(screen.getByText('Custom days'));
+    await fireEvent.changeText(screen.getByLabelText('Reminder'), '10');
+    expect(screen.getByLabelText('Reminder').props.value).toBe('10');
+    expect(screen.getByText('days before')).toBeOnTheScreen();
+  });
+
   it('shows the price in the picked currency', async () => {
     await render(
       <SubscriptionForm

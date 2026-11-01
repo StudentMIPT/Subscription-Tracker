@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/subscriptions';
+import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
 
 export type AppSettings = {
   /** Preselected on every new subscription. */
@@ -10,18 +11,22 @@ export type AppSettings = {
   favouriteCurrencies: string[];
   /** Settings shows exchange rates as "1 X in" this currency; null means the default currency. */
   rateCurrency: string | null;
+  /** When and whether to remind before charges and trial ends. */
+  reminders: ReminderSettings;
 };
 
 const DEFAULTS: AppSettings = {
   defaultCurrency: BASE_CURRENCY,
   favouriteCurrencies: [],
   rateCurrency: null,
+  reminders: DEFAULT_REMINDER_SETTINGS,
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
   defaultCurrency: 'default_currency',
   favouriteCurrencies: 'favourite_currencies',
   rateCurrency: 'rate_currency',
+  reminders: 'reminders',
 };
 
 /**
@@ -52,6 +57,8 @@ export async function getAppSettings(
         : read('defaultCurrency'),
     favouriteCurrencies: read('favouriteCurrencies'),
     rateCurrency: read('rateCurrency'),
+    // Fields added later fall back to their defaults.
+    reminders: { ...DEFAULT_REMINDER_SETTINGS, ...read('reminders') },
   };
 }
 
