@@ -1,9 +1,13 @@
 import {
+  crossRate,
   currencyName,
   currencySections,
   inBaseCurrency,
   matchesCurrency,
   parseRate,
+  roundRate,
+  rowRateCurrency,
+  storedRateFor,
   toBaseMinor,
   withDefaultRates,
 } from '@/lib/currency';
@@ -25,6 +29,15 @@ describe('toBaseMinor', () => {
 describe('withDefaultRates', () => {
   it('puts the user rates over the defaults and pins USD to 1', () => {
     expect(withDefaultRates({ RUB: 95, USD: 3 })).toMatchObject({ RUB: 95, USD: 1, EUR: 0.86 });
+  });
+
+  it('puts downloaded rates over the defaults and your own over both', () => {
+    expect(withDefaultRates({ RUB: 95 }, { RUB: 81, EUR: 0.9, AMD: 390 })).toMatchObject({
+      RUB: 95,
+      EUR: 0.9,
+      AMD: 390,
+      GBP: 0.75,
+    });
   });
 });
 
@@ -87,5 +100,36 @@ describe('currency picker helpers', () => {
   it('keeps an unknown selected currency in the list', () => {
     const sections = currencySections({ favourites: [], inUse: [], query: '', selected: 'XYZ' });
     expect(sections[0].codes).toContain('XYZ');
+  });
+});
+
+describe('rates shown in another currency', () => {
+  const rates = withDefaultRates({ RUB: 100, EUR: 0.8 });
+
+  it('gives the cross rate between two currencies', () => {
+    expect(crossRate(rates, 'EUR', 'RUB')).toBe(125);
+    expect(crossRate(rates, 'USD', 'RUB')).toBe(100);
+    expect(crossRate(rates, 'RUB', 'XYZ')).toBeUndefined();
+  });
+
+  it('stores a typed rate per 1 USD', () => {
+    // 1 EUR = 125 RUB, with 100 RUB per USD, is 0.8 EUR per USD.
+    expect(storedRateFor('EUR', 'RUB', 125, rates)).toEqual({ currency: 'EUR', perBase: 0.8 });
+    // 1 USD = 90 RUB changes the rouble's own rate.
+    expect(storedRateFor('USD', 'RUB', 90, rates)).toEqual({ currency: 'RUB', perBase: 90 });
+    // Shown in USD: 1 RUB = 0.01 USD is 100 RUB per USD.
+    expect(storedRateFor('RUB', 'USD', 0.01, rates)).toEqual({ currency: 'RUB', perBase: 100 });
+    expect(storedRateFor('EUR', 'XYZ', 2, rates)).toBeNull();
+  });
+
+  it('says which stored rate a row edits', () => {
+    expect(rowRateCurrency('USD', 'RUB')).toBe('RUB');
+    expect(rowRateCurrency('EUR', 'RUB')).toBe('EUR');
+  });
+
+  it('rounds rates for display', () => {
+    expect(roundRate(125.123456)).toBe(125.12);
+    expect(roundRate(0.0123456)).toBe(0.01235);
+    expect(roundRate(1.23456)).toBe(1.235);
   });
 });

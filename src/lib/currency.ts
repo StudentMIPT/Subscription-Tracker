@@ -6,9 +6,9 @@ import type { Subscription } from '@/lib/subscription';
 /** Units of each currency per 1 unit of the base currency (USD). */
 export type Rates = Record<string, number>;
 
-/** Defaults with the user's own rates on top. */
-export function withDefaultRates(custom: Rates): Rates {
-  return { ...DEFAULT_RATES, ...custom, [BASE_CURRENCY]: 1 };
+/** Built-in defaults, then downloaded rates, then the user's own rates on top. */
+export function withDefaultRates(custom: Rates, live: Rates = {}): Rates {
+  return { ...DEFAULT_RATES, ...live, ...custom, [BASE_CURRENCY]: 1 };
 }
 
 /** Converts minor units of `currency` into minor units of the base currency. */
@@ -27,6 +27,41 @@ export function inBaseCurrency(subs: Subscription[], rates: Rates): Subscription
     amountMinor: toBaseMinor(sub.amountMinor, sub.currency, rates),
     currency: BASE_CURRENCY,
   }));
+}
+
+/** How many units of `to` one unit of `from` buys, or undefined when either rate is unknown. */
+export function crossRate(rates: Rates, from: string, to: string): number | undefined {
+  const a = rates[from];
+  const b = rates[to];
+  return a && b ? b / a : undefined;
+}
+
+/**
+ * Settings shows rates as "1 `currency` in `shown`", but rates are stored per 1 USD. Says which
+ * currency's stored rate a row edits, and what to store when you type `value` there. A USD row
+ * edits the shown currency's rate; any other row edits its own, using the shown currency's
+ * current rate to convert.
+ */
+export function storedRateFor(
+  currency: string,
+  shown: string,
+  value: number,
+  rates: Rates,
+): { currency: string; perBase: number } | null {
+  if (currency === BASE_CURRENCY) return { currency: shown, perBase: value };
+  const shownPerBase = rates[shown];
+  if (!shownPerBase) return null;
+  return { currency, perBase: shownPerBase / value };
+}
+
+/** The currency whose stored rate a Settings row "1 `currency` in `shown`" reads and edits. */
+export function rowRateCurrency(currency: string, shown: string): string {
+  return currency === BASE_CURRENCY ? shown : currency;
+}
+
+/** Rounds a rate for display: 4 significant digits, more for tiny numbers. */
+export function roundRate(rate: number): number {
+  return Number(rate.toPrecision(rate >= 1 ? Math.max(4, Math.ceil(Math.log10(rate)) + 2) : 4));
 }
 
 /** Parses a rate typed by the user, like `92.5` or `92,5`. Returns null unless it is positive. */
