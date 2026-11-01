@@ -8,6 +8,7 @@ import { CategorySettings } from '@/components/category-settings';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { CurrencySettings } from '@/components/currency-settings';
 import { PaymentMethodSettings } from '@/components/payment-method-settings';
+import { ReminderSettings } from '@/components/reminder-settings';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BASE_CURRENCY, DEFAULT_RATES } from '@/constants/currency';
@@ -276,6 +277,10 @@ export default function SettingsScreen() {
 
           <Section title={strings.settings.currencies} hint={strings.settings.currenciesHint}>
             {appSettings && <CurrencySettings settings={appSettings} />}
+          </Section>
+
+          <Section title={strings.reminders.title} hint={strings.reminders.hint}>
+            {appSettings && <ReminderSettings settings={appSettings.reminders} />}
           </Section>
 
           <Section title={strings.categories.title} hint={strings.categories.hint}>

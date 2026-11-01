@@ -2,6 +2,7 @@
 import { CURRENCIES } from '@/constants/currency';
 import { strings } from '@/i18n/en';
 import { parseCsv, toCsv } from '@/lib/csv';
+import { REMINDER_OFF } from '@/lib/reminders';
 import {
   BILLING_UNITS,
   STATUSES,
@@ -30,6 +31,7 @@ export const CSV_COLUMNS = [
   'status',
   'status_since',
   'notes',
+  'reminder_days',
   'archived',
 ] as const;
 
@@ -40,6 +42,13 @@ export type ImportedSubscription = SubscriptionInput & { archived: boolean };
 export type ImportError = { line: number; message: string };
 
 export type ImportResult = { items: ImportedSubscription[]; errors: ImportError[] };
+
+/** "off", a whole number of days, or empty (or anything else) for the Settings default. */
+function parseReminderDays(text: string): number | null {
+  const value = text.trim().toLowerCase();
+  if (value === 'off') return REMINDER_OFF;
+  return /^\d{1,3}$/.test(value) ? Number(value) : null;
+}
 
 export function subscriptionsToCsv(subs: Subscription[]): string {
   const rows = subs.map((s) => {
@@ -59,6 +68,12 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
       status: s.status,
       status_since: s.statusSince,
       notes: s.notes,
+      reminder_days:
+        s.reminderDays === null
+          ? ''
+          : s.reminderDays === REMINDER_OFF
+            ? 'off'
+            : String(s.reminderDays),
       archived: s.archived ? 'yes' : 'no',
     };
     return CSV_COLUMNS.map((column) => values[column]);
@@ -144,6 +159,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       status,
       statusSince,
       notes: get('notes'),
+      reminderDays: parseReminderDays(get('reminder_days')),
       archived,
     });
   });

@@ -72,6 +72,9 @@ export const strings = {
     paymentMethod: 'Payment method',
     paymentMethodPlaceholder: 'Visa •• 4242',
     notes: 'Notes',
+    reminder: 'Reminder',
+    reminderDefault: 'As in Settings',
+    reminderOff: 'Off',
     notesPlaceholder: 'Shared with family, promo price until March…',
     archive: 'Archive',
     unarchive: 'Move back to list',
@@ -263,12 +266,32 @@ export const strings = {
   },
   reminders: {
     channelName: 'Reminders',
+    title: 'Reminders',
+    hint: 'Notifications before a subscription renews or a free trial ends. Each subscription can override the days in its own Reminder field.',
+    on: 'On',
+    off: 'Off',
+    chargeDays: 'Before a charge',
+    trialDays: 'Before a trial ends',
+    time: 'Time',
+    daysBefore: (n: number) =>
+      n === 0 ? 'Same day' : n === 1 ? '1 day before' : `${n} days before`,
+    hour: (hour: number) => `${hour}:00`,
     charge: {
-      title: (name: string) => `${name} renews in 3 days`,
+      title: (name: string, days: number) =>
+        days === 0
+          ? `${name} renews today`
+          : days === 1
+            ? `${name} renews tomorrow`
+            : `${name} renews in ${days} days`,
       body: (price: string, date: string) => `${price} will be charged on ${date}.`,
     },
     trial: {
-      title: (name: string) => `${name} trial ends tomorrow`,
+      title: (name: string, days: number) =>
+        days === 0
+          ? `${name} trial ends today`
+          : days === 1
+            ? `${name} trial ends tomorrow`
+            : `${name} trial ends in ${days} days`,
       body: (price: string, date: string) =>
         `You'll be charged ${price} on ${date} unless you cancel.`,
     },

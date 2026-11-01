@@ -60,6 +60,11 @@ export type Subscription = {
   /** The day the current plan and price started, or empty when it is the original one. */
   planSince: string;
   notes: string;
+  /**
+   * Days before a charge or trial end to remind, overriding Settings; `null` uses Settings and
+   * -1 (`REMINDER_OFF`) turns reminders off for this subscription.
+   */
+  reminderDays: number | null;
   archived: boolean;
 };
 

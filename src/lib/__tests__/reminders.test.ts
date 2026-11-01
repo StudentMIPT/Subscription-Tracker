@@ -1,4 +1,10 @@
-import { MAX_REMINDERS, planReminders, remindersFor } from '@/lib/reminders';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  MAX_REMINDERS,
+  REMINDER_OFF,
+  planReminders,
+  remindersFor,
+} from '@/lib/reminders';
 import type { Subscription } from '@/lib/subscription';
 
 function sub(overrides: Partial<Subscription>): Subscription {
@@ -7,6 +13,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     name: 'Netflix',
     plan: '',
     icon: '',
+    reminderDays: null,
     amountMinor: 1299,
     currency: 'USD',
     billingCount: 1,
@@ -52,6 +59,7 @@ describe('remindersFor', () => {
         kind: 'trial',
         fireAt: new Date(2026, 9, 24, 9),
         chargeDate: new Date(2026, 9, 25),
+        daysBefore: 1,
       },
     ]);
   });
@@ -64,6 +72,26 @@ describe('remindersFor', () => {
     expect(remindersFor(sub({ status: 'paused' }), now)).toEqual([]);
     expect(remindersFor(sub({ status: 'cancelled' }), now)).toEqual([]);
     expect(remindersFor(sub({ archived: true }), now)).toEqual([]);
+  });
+});
+
+describe('reminder settings', () => {
+  it('uses the days and time from Settings', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 7, hour: 20 };
+    const [first] = remindersFor(sub({ nextChargeDate: '2026-11-18' }), now, settings);
+    expect(first.fireAt).toEqual(new Date(2026, 10, 11, 20));
+    expect(first.daysBefore).toBe(7);
+  });
+
+  it('lets a subscription override the days or turn its reminders off', () => {
+    const [first] = remindersFor(sub({ nextChargeDate: '2026-11-18', reminderDays: 0 }), now);
+    expect(first.fireAt).toEqual(new Date(2026, 10, 18, 9));
+    expect(remindersFor(sub({ reminderDays: REMINDER_OFF }), now)).toEqual([]);
+  });
+
+  it('schedules nothing when reminders are off in Settings', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, enabled: false };
+    expect(remindersFor(sub({}), now, settings)).toEqual([]);
   });
 });
 
