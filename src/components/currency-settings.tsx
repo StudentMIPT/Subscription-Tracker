@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { currencyName } from '@/lib/currency';
 
-/** Default currency and the ordered favourites, for the Settings tab. */
+/** Default currency, the totals currency and the ordered favourites, for the Settings tab. */
 export function CurrencySettings({ settings }: { settings: AppSettings }) {
   const db = useSQLiteContext();
   const theme = useTheme();
@@ -39,6 +39,21 @@ export function CurrencySettings({ settings }: { settings: AppSettings }) {
           inUse={currenciesInUse}
           hasRate={hasRate}
         />
+      </View>
+
+      <View style={styles.group}>
+        <ThemedText type="smallBold">{strings.settings.totalsCurrency}</ThemedText>
+        <CurrencyPicker
+          label={strings.settings.totalsCurrency}
+          value={settings.totalsCurrency ?? settings.defaultCurrency}
+          onChange={(currency) => setAppSetting(db, 'totalsCurrency', currency)}
+          favourites={favourites}
+          inUse={currenciesInUse}
+          hasRate={hasRate}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          {strings.settings.totalsCurrencyHint}
+        </ThemedText>
       </View>
 
       <View style={styles.group}>

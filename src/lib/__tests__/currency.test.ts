@@ -3,6 +3,7 @@ import {
   currencyName,
   currencySections,
   inBaseCurrency,
+  inCurrency,
   matchesCurrency,
   parseRate,
   roundRate,
@@ -46,6 +47,18 @@ describe('inBaseCurrency', () => {
     const sub = { id: 1, amountMinor: 30000, currency: 'RUB' } as Subscription;
     expect(inBaseCurrency([sub], rates)).toEqual([{ ...sub, amountMinor: 300, currency: 'USD' }]);
     expect(sub.amountMinor).toBe(30000);
+  });
+});
+
+describe('inCurrency', () => {
+  it('converts through USD into the target and keeps amounts already in it', () => {
+    const rub = { id: 1, amountMinor: 30000, currency: 'RUB' } as Subscription;
+    const eur = { id: 2, amountMinor: 500, currency: 'EUR' } as Subscription;
+    const got = inCurrency([rub, eur], { USD: 1, RUB: 100, EUR: 0.5 }, 'EUR');
+    expect(got.map((s) => [s.amountMinor, s.currency])).toEqual([
+      [150, 'EUR'],
+      [500, 'EUR'],
+    ]);
   });
 });
 

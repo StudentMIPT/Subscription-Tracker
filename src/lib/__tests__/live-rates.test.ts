@@ -1,5 +1,8 @@
 import {
   LIVE_RATE_URLS,
+  datedRateUrls,
+  missingRateDates,
+  rateDateFor,
   downloadLiveRates,
   needsRefresh,
   parseCurrencyApi,
@@ -61,5 +64,35 @@ describe('downloadLiveRates', () => {
   it('throws when every mirror fails', async () => {
     const fetchFn = jest.fn().mockRejectedValue(new Error('offline'));
     await expect(downloadLiveRates(fetchFn, now)).rejects.toThrow('offline');
+  });
+});
+
+describe('past rates', () => {
+  it('values recent charges at their own day and older ones at the 1st of the month', () => {
+    expect(rateDateFor('2026-10-10', '2026-10-16')).toBe('2026-10-10');
+    expect(rateDateFor('2026-03-17', '2026-10-16')).toBe('2026-03-01');
+  });
+
+  it('needs nothing for today, later days or before the history starts', () => {
+    expect(rateDateFor('2026-10-16', '2026-10-16')).toBeNull();
+    expect(rateDateFor('2023-05-05', '2026-10-16')).toBeNull();
+    expect(rateDateFor('2024-03-20', '2026-10-16')).toBe('2024-03-02');
+  });
+
+  it('lists missing days once, oldest first', () => {
+    expect(
+      missingRateDates(
+        ['2026-03-05', '2026-03-17', '2026-02-02', '2026-10-10', '2026-11-01'],
+        '2026-10-16',
+        new Set(['2026-02-01']),
+      ),
+    ).toEqual(['2026-03-01', '2026-10-10']);
+  });
+
+  it('builds dated URLs for both mirrors', () => {
+    expect(datedRateUrls('2025-01-01')).toEqual([
+      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2025-01-01/v1/currencies/usd.min.json',
+      'https://2025-01-01.currency-api.pages.dev/v1/currencies/usd.min.json',
+    ]);
   });
 });

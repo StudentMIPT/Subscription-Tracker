@@ -28,6 +28,27 @@ export async function listPayments(db: SQLiteDatabase, subscriptionId: number): 
   }));
 }
 
+/** Bills logged for every subscription, by subscription id. */
+export async function listAllPayments(db: SQLiteDatabase): Promise<Map<number, Payment[]>> {
+  const rows = await db.getAllAsync<PaymentRow>(
+    `SELECT id, subscription_id, paid_on, amount_minor, currency FROM payments
+     ORDER BY paid_on DESC, id DESC`,
+  );
+  const result = new Map<number, Payment[]>();
+  for (const row of rows) {
+    const list = result.get(row.subscription_id) ?? [];
+    list.push({
+      id: row.id,
+      subscriptionId: row.subscription_id,
+      paidOn: row.paid_on,
+      amountMinor: row.amount_minor,
+      currency: row.currency,
+    });
+    result.set(row.subscription_id, list);
+  }
+  return result;
+}
+
 /**
  * Sets a variable subscription's amount to the estimate for its next bill, so totals, the
  * forecast and reminders use it. Not recorded as a price change.

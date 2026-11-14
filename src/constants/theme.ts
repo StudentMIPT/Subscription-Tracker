@@ -32,6 +32,15 @@ export const Colors = {
   },
 } as const;
 
+/**
+ * Colours for chart series, in fixed order: the first goes to the biggest group, and so on. Checked
+ * for colour-blind separation against each mode's background. `rest` is for "everything else".
+ */
+export const SeriesColors = {
+  light: { series: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'], rest: '#8D8D86' },
+  dark: { series: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'], rest: '#6F6E69' },
+} as const;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({

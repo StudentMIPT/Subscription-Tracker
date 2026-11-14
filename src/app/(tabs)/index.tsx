@@ -7,12 +7,11 @@ import { EmptyState } from '@/components/empty-state';
 import { SubscriptionRow } from '@/components/subscription-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BASE_CURRENCY } from '@/constants/currency';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
-import { useRates, useSubscriptions } from '@/hooks/use-subscriptions';
+import { useRates, useSubscriptions, useTotalsCurrency } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import { inBaseCurrency } from '@/lib/currency';
+import { inCurrency } from '@/lib/currency';
 import {
   formatMoney,
   monthlyTotalMinor,
@@ -25,6 +24,7 @@ export default function SubscriptionsScreen() {
   const theme = useTheme();
   const subscriptions = useSubscriptions();
   const rates = useRates();
+  const totalsCurrency = useTotalsCurrency();
   const [showArchived, setShowArchived] = useState(false);
   const today = new Date();
 
@@ -98,7 +98,10 @@ export default function SubscriptionsScreen() {
               </View>
               <View style={styles.total}>
                 <ThemedText type="subtitle">
-                  {formatMoney(monthlyTotalMinor(inBaseCurrency(current, rates)), BASE_CURRENCY)}
+                  {formatMoney(
+                    monthlyTotalMinor(inCurrency(current, rates, totalsCurrency)),
+                    totalsCurrency,
+                  )}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary">
                   {strings.list.perMonth} · {strings.list.activeCount(activeCount)}
@@ -118,7 +121,7 @@ export default function SubscriptionsScreen() {
                     : strings.list.showArchived(archived.length)}
                 </ThemedText>
               </Pressable>
-            ) : null
+            ) : undefined
           }
         />
       </SafeAreaView>

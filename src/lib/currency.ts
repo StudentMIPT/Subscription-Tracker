@@ -29,6 +29,21 @@ export function inBaseCurrency(subs: Subscription[], rates: Rates): Subscription
   }));
 }
 
+/** The same subscriptions with prices converted to `to` at `rates`, for totals in any currency. */
+export function inCurrency(subs: Subscription[], rates: Rates, to: string): Subscription[] {
+  const into = to === BASE_CURRENCY ? 1 : rates[to];
+  // Without a rate for the target, fall back to USD totals rather than wrong numbers.
+  if (!into || into <= 0) return inBaseCurrency(subs, rates);
+  return subs.map((sub) => ({
+    ...sub,
+    amountMinor:
+      sub.currency === to
+        ? sub.amountMinor
+        : Math.round(toBaseMinor(sub.amountMinor, sub.currency, rates) * into),
+    currency: to,
+  }));
+}
+
 /** How many units of `to` one unit of `from` buys, or undefined when either rate is unknown. */
 export function crossRate(rates: Rates, from: string, to: string): number | undefined {
   const a = rates[from];

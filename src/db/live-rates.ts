@@ -2,7 +2,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { notifyChanged } from '@/db/subscriptions';
 import type { Rates } from '@/lib/currency';
-import { downloadLiveRates, type LiveRates } from '@/lib/live-rates';
+import { datedRateUrls, downloadLiveRates, downloadRates, type LiveRates } from '@/lib/live-rates';
+import type { RateSnapshot } from '@/lib/rate-history';
 
 const KEY = 'live_rates';
 
@@ -63,4 +64,48 @@ export async function refreshLiveRates(db: SQLiteDatabase): Promise<LiveRates> {
   });
   notifyChanged();
   return live;
+}
+
+/** Every saved day of rates, oldest first. */
+export async function listRateHistory(db: SQLiteDatabase): Promise<RateSnapshot[]> {
+  const rows = await db.getAllAsync<{ date: string; rates: string }>(
+    'SELECT date, rates FROM rate_history ORDER BY date ASC',
+  );
+  const result: RateSnapshot[] = [];
+  for (const row of rows) {
+    try {
+      result.push({ date: row.date, rates: JSON.parse(row.rates) as Rates });
+    } catch {
+      // Skip a damaged row.
+    }
+  }
+  return result;
+}
+
+/**
+ * Downloads the rates of past days (YYYY-MM-DD) and keeps them in the rate history, a few at a
+ * time, in order. Days already saved are left as they are. Stops at the first failure, so offline
+ * it gives up quickly; returns how many days were saved (the first ones of `dates`).
+ */
+export async function fetchPastRates(db: SQLiteDatabase, dates: string[]): Promise<number> {
+  let saved = 0;
+  try {
+    for (let i = 0; i < dates.length; i += 4) {
+      const batch = dates.slice(i, i + 4);
+      const files = await Promise.all(batch.map((date) => downloadRates(datedRateUrls(date))));
+      for (const [index, file] of files.entries()) {
+        // Save under the day asked for, so it isn't asked for again even if the file says otherwise.
+        await db.runAsync(
+          'INSERT OR IGNORE INTO rate_history (date, rates) VALUES (?, ?)',
+          batch[index],
+          JSON.stringify(file.rates),
+        );
+        saved += 1;
+      }
+    }
+  } catch {
+    // Offline or the source is down: keep what was saved and try again later.
+  }
+  if (saved > 0) notifyChanged();
+  return saved;
 }

@@ -11,6 +11,8 @@ export type AppSettings = {
   favouriteCurrencies: string[];
   /** Settings shows exchange rates as "1 X in" this currency; null means the default currency. */
   rateCurrency: string | null;
+  /** Totals and analytics are shown in this currency; null means the default currency. */
+  totalsCurrency: string | null;
   /** When and whether to remind before charges and trial ends. */
   reminders: ReminderSettings;
 };
@@ -19,6 +21,7 @@ const DEFAULTS: AppSettings = {
   defaultCurrency: BASE_CURRENCY,
   favouriteCurrencies: [],
   rateCurrency: null,
+  totalsCurrency: null,
   reminders: DEFAULT_REMINDER_SETTINGS,
 };
 
@@ -26,6 +29,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   defaultCurrency: 'default_currency',
   favouriteCurrencies: 'favourite_currencies',
   rateCurrency: 'rate_currency',
+  totalsCurrency: 'totals_currency',
   reminders: 'reminders',
 };
 
@@ -57,6 +61,7 @@ export async function getAppSettings(
         : read('defaultCurrency'),
     favouriteCurrencies: read('favouriteCurrencies'),
     rateCurrency: read('rateCurrency'),
+    totalsCurrency: read('totalsCurrency'),
     // Fields added later fall back to their defaults.
     reminders: { ...DEFAULT_REMINDER_SETTINGS, ...read('reminders') },
   };
