@@ -121,7 +121,7 @@ export default function SubscriptionsScreen() {
                     : strings.list.showArchived(archived.length)}
                 </ThemedText>
               </Pressable>
-            ) : null
+            ) : undefined
           }
         />
       </SafeAreaView>

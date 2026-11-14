@@ -21,6 +21,8 @@ async function ensurePermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
       name: strings.reminders.channelName,
+      // The enum is exported at runtime, but its compiled form hides it from the import plugin.
+      // eslint-disable-next-line import/namespace
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
