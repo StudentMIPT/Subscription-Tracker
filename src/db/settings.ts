@@ -2,7 +2,22 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/subscriptions';
+import type { AmountMode, GroupBy } from '@/lib/analytics';
 import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
+
+/** How the Spent per month chart was last set up. */
+export type ChartSettings = {
+  mode: AmountMode;
+  groupBy: GroupBy;
+  /** Legend items switched off, per grouping, by group key. */
+  hidden: Partial<Record<GroupBy, string[]>>;
+};
+
+export const DEFAULT_CHART_SETTINGS: ChartSettings = {
+  mode: 'paid',
+  groupBy: 'category',
+  hidden: {},
+};
 
 export type AppSettings = {
   /** Preselected on every new subscription. */
@@ -15,6 +30,8 @@ export type AppSettings = {
   totalsCurrency: string | null;
   /** When and whether to remind before charges and trial ends. */
   reminders: ReminderSettings;
+  /** The Spent per month chart's choices on the Analytics tab. */
+  analyticsChart: ChartSettings;
 };
 
 const DEFAULTS: AppSettings = {
@@ -23,6 +40,7 @@ const DEFAULTS: AppSettings = {
   rateCurrency: null,
   totalsCurrency: null,
   reminders: DEFAULT_REMINDER_SETTINGS,
+  analyticsChart: DEFAULT_CHART_SETTINGS,
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
@@ -31,6 +49,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   rateCurrency: 'rate_currency',
   totalsCurrency: 'totals_currency',
   reminders: 'reminders',
+  analyticsChart: 'analytics_chart',
 };
 
 /**
@@ -64,6 +83,7 @@ export async function getAppSettings(
     totalsCurrency: read('totalsCurrency'),
     // Fields added later fall back to their defaults.
     reminders: { ...DEFAULT_REMINDER_SETTINGS, ...read('reminders') },
+    analyticsChart: { ...DEFAULT_CHART_SETTINGS, ...read('analyticsChart') },
   };
 }
 

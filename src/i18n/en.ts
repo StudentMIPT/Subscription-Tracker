@@ -2,6 +2,7 @@
  * All user-facing strings live here so a translation can be added later by
  * providing another object with the same shape.
  */
+import type { GroupBy } from '@/lib/analytics';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -221,14 +222,23 @@ export const strings = {
     noComparison: 'not enough history',
     change: (percent: number) => `${percent > 0 ? '+' : ''}${percent}%`,
     perMonthChart: 'Spent per month',
-    perMonthChartHint: 'Tap a month to see what it was spent on.',
+    perMonthChartHint:
+      'Tap a month to see what it was spent on. Faded months ahead are planned charges from your billing schedule.',
+    groupByLabel: 'Colours show',
+    groupBy: {
+      category: 'Category',
+      subcategory: 'Subcategory',
+      subscription: 'Subscription',
+    } satisfies Record<GroupBy, string>,
+    legendHint: 'Tap a name to leave it out of the chart; tap again to bring it back.',
+    planned: (month: string) => `${month} (planned)`,
+    hiddenAmount: (amount: string) => `Not counting ${amount} you left out of the chart.`,
+    nothingPlanned: 'Nothing is planned for this month.',
     everythingElse: 'Everything else',
     noCategory: 'No category',
     monthTotal: (month: string, amount: string) => `${month}: ${amount}`,
     nothingThisMonth: 'Nothing was charged this month.',
     loadingRates: 'Downloading past exchange rates…',
-    byCategory: 'Monthly cost by category',
-    nextMonths: 'Charges in the next 6 months',
     mostExpensive: 'Most expensive',
     monthlyEquivalent: (amount: string) => `${amount}/mo`,
   },

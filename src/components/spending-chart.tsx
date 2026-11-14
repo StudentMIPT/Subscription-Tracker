@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +11,8 @@ export type ChartGroup = { key: string; label: string; color: string };
 
 type SpendingChartProps = {
   months: MonthSpending[];
+  /** Index of the first planned month; it and the months after it are drawn faded. */
+  firstAhead: number;
   /** Stacked bottom to top in this order. Amounts of groups not listed go to `rest`. */
   groups: ChartGroup[];
   rest: ChartGroup;
@@ -19,6 +21,10 @@ type SpendingChartProps = {
 };
 
 const Y_LABEL_WIDTH = 40;
+/** Wide enough for "Jan '27" at the axis font size; labels may overhang their bar's slot. */
+const X_LABEL_WIDTH = 44;
+/** Planned months are drawn at this opacity (hex alpha), so they read as not paid yet. */
+const AHEAD_ALPHA = '59';
 const HEIGHT = 160;
 /** A thin gap between stacked segments, so neighbouring colours stay apart. */
 const STACK_GAP = 2;
@@ -43,8 +49,37 @@ function niceStep(max: number): number {
   return 10 * magnitude;
 }
 
-/** Monthly spending as stacked bars, one per month; tapping a bar selects its month. */
-export function SpendingChart({ months, groups, rest, selected, onSelect }: SpendingChartProps) {
+/**
+ * Which months get an X-axis label: the first month of each quarter, plus the selected month.
+ * Quarter labels too close to the selected one are left out so the labels never overlap.
+ */
+export function labelledMonths(months: Date[], selected: number): Set<number> {
+  const labelled = new Set<number>();
+  months.forEach((month, index) => {
+    if (month.getMonth() % 3 === 0 && Math.abs(index - selected) > 2) labelled.add(index);
+  });
+  if (selected >= 0 && selected < months.length) labelled.add(selected);
+  return labelled;
+}
+
+/** "Apr", or "Jan '27" for January so the year is always on the axis. */
+export function monthAxisLabel(month: Date): string {
+  const name = month.toLocaleDateString('en-US', { month: 'short' });
+  return month.getMonth() === 0 ? `${name} '${String(month.getFullYear()).slice(2)}` : name;
+}
+
+/**
+ * Monthly spending as stacked bars, one per month; tapping a bar selects its month. Planned months
+ * are faded and the selected month sits on a highlighted band.
+ */
+export function SpendingChart({
+  months,
+  firstAhead,
+  groups,
+  rest,
+  selected,
+  onSelect,
+}: SpendingChartProps) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const listed = new Set(groups.map((g) => g.key));
@@ -53,6 +88,11 @@ export function SpendingChart({ months, groups, rest, selected, onSelect }: Spen
   const barWidth = Math.max(6, Math.floor(slot * 0.6));
   const spacing = Math.max(2, slot - barWidth);
   const maxValue = niceStep(Math.max(...months.map((m) => m.totalMinor))) * SECTIONS;
+
+  const labelled = labelledMonths(
+    months.map((m) => m.month),
+    selected,
+  );
 
   const stackData = months.map((month, index) => {
     const restAmount = Object.entries(month.groups)
@@ -63,25 +103,40 @@ export function SpendingChart({ months, groups, rest, selected, onSelect }: Spen
       { value: restAmount, color: rest.color },
     ].filter((part) => part.value > 0);
     const isSelected = index === selected;
+    const ahead = index >= firstAhead;
+    const label = labelled.has(index) ? monthAxisLabel(month.month) : '';
     return {
-      label: month.month.toLocaleDateString('en-US', { month: 'narrow' }),
-      labelTextStyle: {
-        color: isSelected ? theme.text : theme.textSecondary,
-        fontWeight: isSelected ? ('700' as const) : ('400' as const),
-        fontSize: 11,
-      },
+      label,
+      // A wider box than the bar's slot, centred under the bar, so "Jan '27" fits.
+      labelComponent: () => (
+        <View style={[styles.xLabel, { marginLeft: (slot - X_LABEL_WIDTH) / 2 }]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.axisText,
+              {
+                color: isSelected ? theme.text : theme.textSecondary,
+                fontWeight: isSelected ? '700' : '400',
+              },
+            ]}>
+            {label}
+          </Text>
+        </View>
+      ),
       onPress: () => onSelect(index),
       stacks:
         parts.length > 0
           ? parts.map((part, i) => ({
               ...part,
               marginBottom: i === 0 ? 0 : STACK_GAP,
-              // Dim the other months while one is selected.
-              ...(selected >= 0 && !isSelected ? { color: `${String(part.color)}66` } : {}),
+              ...(ahead ? { color: `${part.color}${AHEAD_ALPHA}` } : {}),
             }))
           : [{ value: 0, color: 'transparent' }],
     };
   });
+
+  // Gifted Charts puts bar i at initialSpacing + i * (barWidth + spacing) after the Y labels.
+  const bandLeft = Y_LABEL_WIDTH + spacing / 2 + selected * (barWidth + spacing) - spacing / 2;
 
   return (
     <View
@@ -89,6 +144,20 @@ export function SpendingChart({ months, groups, rest, selected, onSelect }: Spen
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="adjustable"
       accessibilityLabel="Spending per month">
+      {width > 0 && selected >= 0 && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.band,
+            {
+              left: bandLeft,
+              width: barWidth + spacing,
+              height: HEIGHT + 4,
+              backgroundColor: theme.backgroundSelected,
+            },
+          ]}
+        />
+      )}
       {width > 0 && (
         <BarChart
           stackData={stackData}
@@ -119,18 +188,55 @@ export function SpendingChart({ months, groups, rest, selected, onSelect }: Spen
   );
 }
 
-/** The colour key under the chart; groups in the same order and colours as the bars. */
-export function ChartLegend({ groups }: { groups: ChartGroup[] }) {
+/**
+ * The colour key under the chart; groups in the same order and colours as the bars. Tapping an
+ * item switches it off or on again.
+ */
+export function ChartLegend({
+  groups,
+  hidden,
+  onToggle,
+}: {
+  groups: ChartGroup[];
+  hidden: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+}) {
+  const theme = useTheme();
   return (
     <View style={styles.legend}>
-      {groups.map((group) => (
-        <View key={group.key} style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: group.color }]} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {group.label}
-          </ThemedText>
-        </View>
-      ))}
+      {groups.map((group) => {
+        const off = hidden.has(group.key);
+        return (
+          <Pressable
+            key={group.key}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !off }}
+            accessibilityLabel={group.label}
+            hitSlop={6}
+            onPress={() => onToggle(group.key)}
+            style={({ pressed }) => [
+              styles.legendItem,
+              { backgroundColor: off ? 'transparent' : theme.backgroundSelected },
+              pressed && styles.pressed,
+            ]}>
+            <View
+              style={[
+                styles.swatch,
+                off
+                  ? { borderWidth: 1.5, borderColor: theme.textSecondary }
+                  : { backgroundColor: group.color },
+              ]}
+            />
+            <ThemedText
+              type="small"
+              themeColor={off ? 'textSecondary' : 'text'}
+              style={off && styles.struck}
+              numberOfLines={1}>
+              {group.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -142,16 +248,34 @@ const styles = StyleSheet.create({
   axisText: {
     fontSize: 11,
   },
+  xLabel: {
+    width: X_LABEL_WIDTH,
+    alignItems: 'center',
+  },
+  band: {
+    position: 'absolute',
+    top: 8,
+    borderRadius: 6,
+  },
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: Spacing.three,
-    rowGap: Spacing.one,
+    gap: Spacing.one,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
+    maxWidth: '100%',
+    paddingVertical: Spacing.half,
+    paddingHorizontal: Spacing.two,
+    borderRadius: 999,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  struck: {
+    textDecorationLine: 'line-through',
   },
   swatch: {
     width: 10,

@@ -6,28 +6,12 @@ import {
   daysBetween,
   monthlyCostMinor,
   parseDateString,
-  paidUntil,
   statusOn,
-  upcomingChargeDate,
   type Subscription,
 } from '@/lib/subscription';
 
-export type CategoryTotal = { category: string; monthlyMinor: number };
-export type MonthTotal = { month: Date; totalMinor: number };
-
 function paying(subs: Subscription[], today = new Date()): Subscription[] {
   return subs.filter((s) => !s.archived && statusOn(s, today) === 'active');
-}
-
-/** Monthly cost per category, biggest first. */
-export function totalsByCategory(subs: Subscription[]): CategoryTotal[] {
-  const totals = new Map<string, number>();
-  for (const sub of paying(subs)) {
-    totals.set(sub.category, (totals.get(sub.category) ?? 0) + monthlyCostMinor(sub));
-  }
-  return [...totals]
-    .map(([category, total]) => ({ category, monthlyMinor: Math.round(total) }))
-    .sort((a, b) => b.monthlyMinor - a.monthlyMinor || a.category.localeCompare(b.category));
 }
 
 /** The most expensive subscriptions by monthly cost. */
@@ -35,33 +19,6 @@ export function mostExpensive(subs: Subscription[], limit = 5): Subscription[] {
   return paying(subs)
     .sort((a, b) => monthlyCostMinor(b) - monthlyCostMinor(a) || a.name.localeCompare(b.name))
     .slice(0, limit);
-}
-
-/**
- * What will actually be charged in each of the next `months` calendar months, starting with the
- * current one. Unlike the monthly average, a yearly plan shows up in full in the month it renews.
- */
-export function upcomingByMonth(subs: Subscription[], today: Date, months = 6): MonthTotal[] {
-  const result: MonthTotal[] = Array.from({ length: months }, (_, i) => ({
-    month: new Date(today.getFullYear(), today.getMonth() + i, 1),
-    totalMinor: 0,
-  }));
-  const end = new Date(today.getFullYear(), today.getMonth() + months, 1);
-
-  for (const sub of paying(subs, today)) {
-    const first = upcomingChargeDate(sub, today);
-    if (!first) continue;
-    // A pause or cancel dated ahead stops the charges from that day.
-    const stop = paidUntil(sub);
-    for (let i = 0; ; i += 1) {
-      const charge = addInterval(first, i * sub.billingCount, sub.billingUnit);
-      if (charge >= end || (stop && charge >= stop)) break;
-      const index =
-        (charge.getFullYear() - today.getFullYear()) * 12 + charge.getMonth() - today.getMonth();
-      result[index].totalMinor += sub.amountMinor;
-    }
-  }
-  return result;
 }
 
 // ---------- Spending over time, from the charge ledger ----------
@@ -79,6 +36,28 @@ export type MonthSpending = {
   /** Amount per group (such as a category), in the target currency. */
   groups: Record<string, number>;
 };
+
+/** What the colours of the Spent per month chart stand for. */
+export type GroupBy = 'category' | 'subcategory' | 'subscription';
+
+export const GROUP_BY_OPTIONS: readonly GroupBy[] = ['category', 'subcategory', 'subscription'];
+
+/**
+ * A charge's group under `groupBy`: a stable `key` (a subscription's id, so a rename keeps it
+ * hidden; a subcategory with its category, so two "Other" subcategories stay apart) and the
+ * `label` shown in the legend. Without a subcategory a charge falls back to its category.
+ */
+export function chargeGroup(
+  charge: Charge,
+  groupBy: GroupBy,
+  noCategory: string,
+): { key: string; label: string } {
+  const category = charge.category || noCategory;
+  if (groupBy === 'subscription') return { key: `#${charge.subscriptionId}`, label: charge.name };
+  if (groupBy === 'subcategory' && charge.subcategory)
+    return { key: `${category} › ${charge.subcategory}`, label: charge.subcategory };
+  return { key: category, label: category };
+}
 
 function monthIndex(date: Date, first: Date): number {
   return (date.getFullYear() - first.getFullYear()) * 12 + date.getMonth() - first.getMonth();
@@ -163,9 +142,31 @@ export function topGroups(months: MonthSpending[], limit: number): string[] {
     .map(([group]) => group);
 }
 
+/**
+ * The same months with the groups `hide` says yes to taken out of both the groups and the totals,
+ * for a chart where you switched some groups off.
+ */
+export function withoutGroups(
+  months: MonthSpending[],
+  hide: (group: string) => boolean,
+): MonthSpending[] {
+  return months.map((month) => {
+    const groups: Record<string, number> = {};
+    let totalMinor = 0;
+    for (const [group, amount] of Object.entries(month.groups)) {
+      if (hide(group)) continue;
+      groups[group] = amount;
+      totalMinor += amount;
+    }
+    return { month: month.month, totalMinor, groups };
+  });
+}
+
 export type SpendingSummary = {
   /** The last 12 months, ending with the current one (which includes charges still ahead). */
   months: MonthSpending[];
+  /** The months after the current one, from the schedule: what is planned to be charged. */
+  ahead: MonthSpending[];
   thisMonthMinor: number;
   last12Minor: number;
   /** Average over the months since spending began, at most the last 12. */
@@ -174,20 +175,26 @@ export type SpendingSummary = {
   previous12Minor: number | null;
 };
 
-/** Headline numbers and the 12-month series for the Analytics tab. */
+/**
+ * Headline numbers, the 12-month series and the `aheadMonths` planned months after it for the
+ * Analytics tab. The headline numbers count only the 12 months up to now. `charges` must reach the
+ * end of the planned months for those to be complete.
+ */
 export function spendingSummary(
   charges: Charge[],
   convert: Converter,
   today: Date,
   mode: AmountMode,
   groupOf?: (charge: Charge) => string,
+  aheadMonths = 0,
 ): SpendingSummary {
-  const all = spendingByMonth(charges, convert, {
+  const series = spendingByMonth(charges, convert, {
     from: new Date(today.getFullYear(), today.getMonth() - 23, 1),
-    months: 24,
+    months: 24 + aheadMonths,
     mode,
     groupOf,
   });
+  const all = series.slice(0, 24);
   const previous = all.slice(0, 12);
   const months = all.slice(12);
   const sum = (list: MonthSpending[]) => list.reduce((total, m) => total + m.totalMinor, 0);
@@ -197,6 +204,7 @@ export function spendingSummary(
   const activeMonths = firstSpent === -1 ? 1 : Math.min(12, all.length - firstSpent);
   return {
     months,
+    ahead: series.slice(24),
     thisMonthMinor: months[months.length - 1].totalMinor,
     last12Minor,
     averageMinor: Math.round(last12Minor / activeMonths),
