@@ -19,7 +19,13 @@ export type ChartSettings = {
   /** Groups left out of the chart entirely (not even in Everything else), per grouping. */
   excluded: Partial<Record<GroupBy, string[]>>;
   /** The Total spent card: what it adds up by and over which period. */
-  totals: { groupBy: GroupBy; period: TotalsPeriod };
+  totals: {
+    groupBy: GroupBy;
+    period: TotalsPeriod;
+    /** The custom period's first and last month, `YYYY-MM`. */
+    from?: string;
+    to?: string;
+  };
 };
 
 export const DEFAULT_CHART_SETTINGS: ChartSettings = {

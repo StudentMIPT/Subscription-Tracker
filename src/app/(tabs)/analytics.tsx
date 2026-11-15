@@ -31,8 +31,8 @@ import { strings } from '@/i18n/en';
 import {
   chargeGroup,
   GROUP_BY_OPTIONS,
-  monthsBetween,
-  periodStart,
+  monthKey,
+  periodRange,
   spendingByMonth,
   TOTALS_PERIODS,
   spendingSummary,
@@ -122,6 +122,46 @@ function Section({
         </View>
       )}
       {children}
+    </View>
+  );
+}
+
+/** "‹  Mar 2025  ›": a month you step back and forth, within `min` and `max`. */
+function MonthStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: Date;
+  min: Date;
+  max: Date;
+  onChange: (month: Date) => void;
+}) {
+  const theme = useTheme();
+  const step = (by: number) => onChange(new Date(value.getFullYear(), value.getMonth() + by, 1));
+  const name = value.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const arrow = (by: number, disabled: boolean, text: string, a11y: string) => (
+    <Pressable
+      onPress={() => step(by)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+      <ThemedText style={{ color: disabled ? theme.textSecondary : theme.tint }}>{text}</ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.stepper}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.stepLabel}>
+        {label}
+      </ThemedText>
+      {arrow(-1, value <= min, '‹', strings.analytics.totals.earlier(label))}
+      <ThemedText style={styles.stepValue}>{name}</ThemedText>
+      {arrow(1, value >= max, '›', strings.analytics.totals.later(label))}
     </View>
   );
 }
@@ -295,12 +335,25 @@ export default function AnalyticsScreen() {
         );
 
   // Total spent: every charge in the chosen period, added up per group.
-  const totalsFrom = periodStart(chart.totals.period, today, charges);
+  const totalsRange = periodRange(chart.totals.period, today, charges, chart.totals);
+  const totalsFrom = totalsRange.from;
+  const totalsTo = new Date(
+    totalsFrom.getFullYear(),
+    totalsFrom.getMonth() + totalsRange.months - 1,
+    1,
+  );
+  // Custom periods reach from the first charge to the last planned month.
+  const firstMonth = periodRange('all', today, charges).from;
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() + AHEAD_MONTHS, 1);
+  const setCustom = (from: Date, to: Date) =>
+    updateChart({ totals: { ...chart.totals, from: monthKey(from), to: monthKey(to) } });
+  const shortMonth = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   const totalsLabels = new Map<string, string>();
   const totalsRows = groupTotals(
     spendingByMonth(charges, convert, {
       from: totalsFrom,
-      months: monthsBetween(totalsFrom, today),
+      months: totalsRange.months,
       mode,
       groupOf: (c) => {
         const group = chargeGroup(c, chart.totals.groupBy, strings.analytics.noCategory);
@@ -440,6 +493,24 @@ export default function AnalyticsScreen() {
               onChange={setTotalsPeriod}
               label={(p) => strings.analytics.totals.periods[p]}
             />
+            {chart.totals.period === 'custom' && (
+              <View style={styles.steppers}>
+                <MonthStepper
+                  label={strings.analytics.totals.from}
+                  value={totalsFrom}
+                  min={firstMonth}
+                  max={totalsTo}
+                  onChange={(month) => setCustom(month, totalsTo)}
+                />
+                <MonthStepper
+                  label={strings.analytics.totals.to}
+                  value={totalsTo}
+                  min={totalsFrom}
+                  max={lastMonth}
+                  onChange={(month) => setCustom(totalsFrom, month)}
+                />
+              </View>
+            )}
             <ChoiceChips
               options={GROUP_BY_OPTIONS}
               value={chart.totals.groupBy}
@@ -447,10 +518,13 @@ export default function AnalyticsScreen() {
               label={(g) => strings.analytics.groupBy[g]}
             />
             <ThemedText type="smallBold">
-              {strings.analytics.totals.sum(
-                money(totalsSum),
-                totalsFrom.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-              )}
+              {chart.totals.period === 'custom'
+                ? strings.analytics.totals.sumBetween(
+                    money(totalsSum),
+                    shortMonth(totalsFrom),
+                    shortMonth(totalsTo),
+                  )
+                : strings.analytics.totals.sum(money(totalsSum), shortMonth(totalsFrom))}
             </ThemedText>
             {totalsRows.length === 0 && (
               <ThemedText type="small" themeColor="textSecondary">
@@ -510,6 +584,27 @@ const styles = StyleSheet.create({
   },
   total: {
     gap: Spacing.half,
+  },
+  steppers: {
+    gap: Spacing.one,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  stepLabel: {
+    width: 44,
+  },
+  stepButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValue: {
+    minWidth: 96,
+    textAlign: 'center',
   },
   sectionHeader: {
     flexDirection: 'row',

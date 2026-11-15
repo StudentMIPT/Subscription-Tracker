@@ -2,7 +2,10 @@ import {
   chargeGroup,
   chartGroupKeys,
   groupTotals,
+  monthKey,
   monthsBetween,
+  parseMonthKey,
+  periodRange,
   periodStart,
   spendingByMonth,
   spendingSummary,
@@ -167,5 +170,17 @@ describe('spending over time', () => {
     expect(periodStart('all', today, charges)).toEqual(new Date(2024, 4, 1));
     expect(periodStart('all', today, [])).toEqual(new Date(2026, 9, 1));
     expect(monthsBetween(new Date(2024, 4, 1), today)).toBe(30);
+  });
+
+  it('covers a custom range of months', () => {
+    expect(monthKey(new Date(2026, 2, 9))).toBe('2026-03');
+    expect(parseMonthKey('2026-13')).toBeNull();
+    expect(periodRange('custom', today, [], { from: '2025-03', to: '2025-05' })).toEqual({
+      from: new Date(2025, 2, 1),
+      months: 3,
+    });
+    // Reversed ends are swapped; a missing range means the last 12 months.
+    expect(periodRange('custom', today, [], { from: '2025-05', to: '2025-03' }).months).toBe(3);
+    expect(periodRange('custom', today, [])).toEqual({ from: new Date(2025, 10, 1), months: 12 });
   });
 });

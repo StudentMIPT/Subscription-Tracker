@@ -151,15 +151,60 @@ export function groupTotals(months: MonthSpending[]): { key: string; totalMinor:
 }
 
 /** The periods the Total spent card can cover; each ends with the current month. */
-export type TotalsPeriod = 'month' | 'quarter' | 'year' | 'all';
+export type TotalsPeriod = 'month' | 'quarter' | 'year' | 'all' | 'custom';
 
-export const TOTALS_PERIODS: readonly TotalsPeriod[] = ['month', 'quarter', 'year', 'all'];
+export const TOTALS_PERIODS: readonly TotalsPeriod[] = [
+  'month',
+  'quarter',
+  'year',
+  'all',
+  'custom',
+];
+
+/** `YYYY-MM` of a date's month. */
+export function monthKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The 1st of the month a `YYYY-MM` key names, or null when it isn't one. */
+export function parseMonthKey(key: string | undefined): Date | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(key ?? '');
+  if (!match) return null;
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  return new Date(Number(match[1]), month - 1, 1);
+}
+
+/**
+ * The months a Total spent period covers, as its first month and how many months. A custom period
+ * runs from `custom.from` to `custom.to` (both `YYYY-MM`, both included, swapped if reversed);
+ * a missing end defaults to the last 12 months.
+ */
+export function periodRange(
+  period: TotalsPeriod,
+  today: Date,
+  charges: Charge[],
+  custom: { from?: string; to?: string } = {},
+): { from: Date; months: number } {
+  if (period !== 'custom') {
+    const from = periodStart(period, today, charges);
+    return { from, months: monthsBetween(from, today) };
+  }
+  const a = parseMonthKey(custom.from) ?? periodStart('year', today, charges);
+  const b = parseMonthKey(custom.to) ?? new Date(today.getFullYear(), today.getMonth(), 1);
+  const [from, to] = a <= b ? [a, b] : [b, a];
+  return { from, months: monthsBetween(from, to) };
+}
 
 /**
  * The first month a Total spent period covers: this month, the last 3 or 12 months (this one
  * included), or the month of the first charge for all time.
  */
-export function periodStart(period: TotalsPeriod, today: Date, charges: Charge[]): Date {
+export function periodStart(
+  period: Exclude<TotalsPeriod, 'custom'>,
+  today: Date,
+  charges: Charge[],
+): Date {
   const back = { month: 0, quarter: 2, year: 11 } as const;
   if (period !== 'all') return new Date(today.getFullYear(), today.getMonth() - back[period], 1);
   const first = charges.length > 0 ? parseDateString(charges[0].date) : null;
