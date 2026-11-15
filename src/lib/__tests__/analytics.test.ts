@@ -118,21 +118,35 @@ describe('spending over time', () => {
     expect(summary.last12Minor).toBe(1000);
   });
 
-  it('groups by category, subcategory or subscription', () => {
+  it('groups by category, subcategory, subscription, payment method, country or currency', () => {
+    const names = {
+      noCategory: 'No category',
+      noPaymentMethod: 'No method',
+      noCountry: 'No country',
+    };
     const c = charge({ subscriptionId: 7, name: 'Spotify', category: '', subcategory: 'Music' });
-    expect(chargeGroup(c, 'category', 'No category')).toEqual({
+    expect(chargeGroup(c, 'category', names)).toEqual({
       key: 'No category',
       label: 'No category',
     });
-    expect(chargeGroup(c, 'subcategory', 'No category')).toEqual({
+    expect(chargeGroup(c, 'subcategory', names)).toEqual({
       key: 'No category › Music',
       label: 'Music',
     });
-    expect(chargeGroup(charge({ category: 'Video' }), 'subcategory', 'x')).toEqual({
+    expect(chargeGroup(charge({ category: 'Video' }), 'subcategory', names)).toEqual({
       key: 'Video',
       label: 'Video',
     });
-    expect(chargeGroup(c, 'subscription', 'No category')).toEqual({ key: '#7', label: 'Spotify' });
+    expect(chargeGroup(c, 'subscription', names)).toEqual({ key: '#7', label: 'Spotify' });
+    const paid = charge({ paymentMethod: 'TBC Visa', currency: 'GEL' });
+    const countryOf = (m: string) => (m === 'TBC Visa' ? 'Georgia' : '');
+    expect(chargeGroup(paid, 'paymentMethod', names).label).toBe('TBC Visa');
+    expect(chargeGroup(paid, 'country', names, countryOf).label).toBe('Georgia');
+    expect(chargeGroup(charge({ paymentMethod: 'Cash' }), 'country', names, countryOf).label).toBe(
+      'No country',
+    );
+    expect(chargeGroup(charge({}), 'paymentMethod', names).label).toBe('No method');
+    expect(chargeGroup(paid, 'currency', names).label).toBe('GEL');
   });
 
   it('takes hidden groups out of the groups and the totals', () => {

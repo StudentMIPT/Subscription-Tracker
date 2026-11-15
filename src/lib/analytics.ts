@@ -19,26 +19,55 @@ export type MonthSpending = {
   groups: Record<string, number>;
 };
 
-/** What the colours of the Spent per month chart stand for. */
-export type GroupBy = 'category' | 'subcategory' | 'subscription';
+/** What the colours of Spent per month, or the rows of Total spent, stand for. */
+export type GroupBy =
+  'category' | 'subcategory' | 'subscription' | 'paymentMethod' | 'country' | 'currency';
 
-export const GROUP_BY_OPTIONS: readonly GroupBy[] = ['category', 'subcategory', 'subscription'];
+export const GROUP_BY_OPTIONS: readonly GroupBy[] = [
+  'category',
+  'subcategory',
+  'subscription',
+  'paymentMethod',
+  'country',
+  'currency',
+];
+
+/** Labels for charges that have no category, payment method or card country. */
+export type GroupFallbacks = { noCategory: string; noPaymentMethod: string; noCountry: string };
 
 /**
  * A charge's group under `groupBy`: a stable `key` (a subscription's id, so a rename keeps it
  * hidden; a subcategory with its category, so two "Other" subcategories stay apart) and the
  * `label` shown in the legend. Without a subcategory a charge falls back to its category.
+ * `countryOf` gives a payment method's country from Settings.
  */
 export function chargeGroup(
   charge: Charge,
   groupBy: GroupBy,
-  noCategory: string,
+  fallbacks: GroupFallbacks,
+  countryOf: (paymentMethod: string) => string = () => '',
 ): { key: string; label: string } {
-  const category = charge.category || noCategory;
-  if (groupBy === 'subscription') return { key: `#${charge.subscriptionId}`, label: charge.name };
-  if (groupBy === 'subcategory' && charge.subcategory)
-    return { key: `${category} › ${charge.subcategory}`, label: charge.subcategory };
-  return { key: category, label: category };
+  const category = charge.category || fallbacks.noCategory;
+  switch (groupBy) {
+    case 'subscription':
+      return { key: `#${charge.subscriptionId}`, label: charge.name };
+    case 'subcategory':
+      return charge.subcategory
+        ? { key: `${category} › ${charge.subcategory}`, label: charge.subcategory }
+        : { key: category, label: category };
+    case 'paymentMethod': {
+      const method = charge.paymentMethod.trim() || fallbacks.noPaymentMethod;
+      return { key: method, label: method };
+    }
+    case 'country': {
+      const country = countryOf(charge.paymentMethod.trim()).trim() || fallbacks.noCountry;
+      return { key: country, label: country };
+    }
+    case 'currency':
+      return { key: charge.currency, label: charge.currency };
+    default:
+      return { key: category, label: category };
+  }
 }
 
 function monthIndex(date: Date, first: Date): number {

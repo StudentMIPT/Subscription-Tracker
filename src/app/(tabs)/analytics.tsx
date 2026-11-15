@@ -22,6 +22,7 @@ import { usePastRateSync } from '@/hooks/use-past-rate-sync';
 import {
   useAppSettings,
   useLedgerInputs,
+  usePaymentMethods,
   useRateHistory,
   useRates,
   useTotalsCurrency,
@@ -201,6 +202,9 @@ export default function AnalyticsScreen() {
   const history = useRateHistory();
   const currency = useTotalsCurrency();
   const settings = useAppSettings();
+  const paymentMethods = usePaymentMethods();
+  const countries = new Map(paymentMethods.map((m) => [m.name, m.country]));
+  const countryOf = (method: string) => countries.get(method) ?? '';
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Kept here too so a tap answers at once; every change is also saved for next time.
   const [chartChoice, setChartChoice] = useState<ChartSettings | null>(null);
@@ -267,7 +271,7 @@ export default function AnalyticsScreen() {
     today,
     mode,
     (c) => {
-      const group = chargeGroup(c, groupBy, strings.analytics.noCategory);
+      const group = chargeGroup(c, groupBy, strings.analytics.fallbacks, countryOf);
       labels.set(group.key, group.label);
       return group.key;
     },
@@ -356,7 +360,7 @@ export default function AnalyticsScreen() {
       months: totalsRange.months,
       mode,
       groupOf: (c) => {
-        const group = chargeGroup(c, chart.totals.groupBy, strings.analytics.noCategory);
+        const group = chargeGroup(c, chart.totals.groupBy, strings.analytics.fallbacks, countryOf);
         totalsLabels.set(group.key, group.label);
         return group.key;
       },

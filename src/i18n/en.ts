@@ -258,17 +258,26 @@ export const strings = {
       category: 'Category',
       subcategory: 'Subcategory',
       subscription: 'Subscription',
+      paymentMethod: 'Payment method',
+      country: 'Card country',
+      currency: 'Currency',
     } satisfies Record<GroupBy, string>,
     choose: {
       button: {
         category: 'Choose categories…',
         subcategory: 'Choose subcategories…',
         subscription: 'Choose subscriptions…',
+        paymentMethod: 'Choose payment methods…',
+        country: 'Choose countries…',
+        currency: 'Choose currencies…',
       } satisfies Record<GroupBy, string>,
       title: {
         category: 'Categories on the chart',
         subcategory: 'Subcategories on the chart',
         subscription: 'Subscriptions on the chart',
+        paymentMethod: 'Payment methods on the chart',
+        country: 'Card countries on the chart',
+        currency: 'Currencies on the chart',
       } satisfies Record<GroupBy, string>,
       hint: (max: number) =>
         `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Hide takes one off the chart completely. Amounts are totals over the months on the chart.`,
@@ -291,6 +300,11 @@ export const strings = {
     nothingPlanned: 'Nothing is planned for this month.',
     everythingElse: 'Everything else',
     noCategory: 'No category',
+    fallbacks: {
+      noCategory: 'No category',
+      noPaymentMethod: 'No payment method',
+      noCountry: 'Country not set',
+    },
     monthTotal: (month: string, amount: string) => `${month}: ${amount}`,
     nothingThisMonth: 'Nothing was charged this month.',
     loadingRates: 'Downloading past exchange rates…',
