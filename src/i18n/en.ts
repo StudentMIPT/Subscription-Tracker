@@ -2,7 +2,7 @@
  * All user-facing strings live here so a translation can be added later by
  * providing another object with the same shape.
  */
-import type { GroupBy } from '@/lib/analytics';
+import type { GroupBy, TotalsPeriod } from '@/lib/analytics';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -227,15 +227,32 @@ export const strings = {
     noComparison: 'not enough history',
     change: (percent: number) => `${percent > 0 ? '+' : ''}${percent}%`,
     perMonthChart: 'Spent per month',
-    perMonthChartHint:
+    helpLabel: (title: string) => `About ${title}`,
+    perMonthHelp: [
       'Tap a month to see what it was spent on. Faded months ahead are planned charges from your billing schedule.',
+      'Tap a name under the chart to leave it out for a moment; tap again to bring it back. "Choose…" picks which items get their own colour, or hides one for good.',
+      "Amounts in other currencies are converted at the rate of their own date: the exact day for the last 90 days, the 1st of the month before that. Planned months use today's rate.",
+    ],
+    totals: {
+      title: 'Total spent',
+      periods: {
+        month: '1M',
+        quarter: '3M',
+        year: '12M',
+        all: 'All',
+      } satisfies Record<TotalsPeriod, string>,
+      sum: (amount: string, since: string) => `${amount} since ${since}`,
+      row: (amount: string, percent: number) => `${amount} · ${percent}%`,
+      empty: 'Nothing was charged in this period.',
+      showAll: (n: number) => `Show all ${n}`,
+      showFewer: 'Show fewer',
+    },
     groupByLabel: 'Colours show',
     groupBy: {
       category: 'Category',
       subcategory: 'Subcategory',
       subscription: 'Subscription',
     } satisfies Record<GroupBy, string>,
-    legendHint: 'Tap a name to leave it out of the chart; tap again to bring it back.',
     choose: {
       button: {
         category: 'Choose categories…',
@@ -271,8 +288,6 @@ export const strings = {
     monthTotal: (month: string, amount: string) => `${month}: ${amount}`,
     nothingThisMonth: 'Nothing was charged this month.',
     loadingRates: 'Downloading past exchange rates…',
-    mostExpensive: 'Most expensive',
-    monthlyEquivalent: (amount: string) => `${amount}/mo`,
   },
   settings: {
     title: 'Settings',

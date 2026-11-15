@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceChips } from '@/components/choice-chips';
@@ -31,19 +31,23 @@ import { strings } from '@/i18n/en';
 import {
   chargeGroup,
   GROUP_BY_OPTIONS,
-  mostExpensive,
+  monthsBetween,
+  periodStart,
+  spendingByMonth,
+  TOTALS_PERIODS,
   spendingSummary,
   chartGroupKeys,
   groupTotals,
   withoutGroups,
   type AmountMode,
   type GroupBy,
+  type TotalsPeriod,
 } from '@/lib/analytics';
 import { inCurrency } from '@/lib/currency';
 import { buildLedger } from '@/lib/ledger';
 import { missingRateDates } from '@/lib/live-rates';
 import { makeConverter } from '@/lib/rate-history';
-import { formatMoney, monthlyCostMinor, monthlyTotalMinor, toDateString } from '@/lib/subscription';
+import { formatMoney, monthlyTotalMinor, toDateString } from '@/lib/subscription';
 
 function Bar({ label, value, fraction }: { label: string; value: string; fraction: number }) {
   const theme = useTheme();
@@ -69,13 +73,54 @@ function Bar({ label, value, fraction }: { label: string; value: string; fractio
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  help,
+  children,
+}: {
+  title: string;
+  /** Tips shown under the title when you tap "?" at the top right. */
+  help?: string[];
+  children: ReactNode;
+}) {
   const theme = useTheme();
+  const [showHelp, setShowHelp] = useState(false);
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        {title}
-      </ThemedText>
+      <View style={styles.sectionHeader}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.flex}>
+          {title}
+        </ThemedText>
+        {help && (
+          <Pressable
+            onPress={() => setShowHelp((value) => !value)}
+            accessibilityRole="button"
+            accessibilityLabel={strings.analytics.helpLabel(title)}
+            accessibilityState={{ expanded: showHelp }}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [
+              styles.helpButton,
+              {
+                backgroundColor: showHelp ? theme.tint : 'transparent',
+                borderColor: theme.tint,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="smallBold" style={{ color: showHelp ? theme.onTint : theme.tint }}>
+              ?
+            </ThemedText>
+          </Pressable>
+        )}
+      </View>
+      {help && showHelp && (
+        <View style={[styles.help, { backgroundColor: theme.background }]}>
+          {help.map((line) => (
+            <ThemedText key={line} type="small" themeColor="textSecondary">
+              {line}
+            </ThemedText>
+          ))}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -106,6 +151,8 @@ const MODES: AmountMode[] = ['paid', 'spread'];
 const AHEAD_MONTHS = 6;
 /** The current month's bar: the last of the 12 months up to now. */
 const THIS_MONTH = 11;
+/** Rows in Total spent before "Show all". */
+const TOTALS_ROWS = 8;
 
 export default function AnalyticsScreen() {
   const db = useSQLiteContext();
@@ -119,6 +166,7 @@ export default function AnalyticsScreen() {
   const [chartChoice, setChartChoice] = useState<ChartSettings | null>(null);
   const [selected, setSelected] = useState(THIS_MONTH);
   const [choosing, setChoosing] = useState(false);
+  const [allTotals, setAllTotals] = useState(false);
   const chart = chartChoice ?? settings?.analyticsChart ?? DEFAULT_CHART_SETTINGS;
   const { mode, groupBy } = chart;
   const hidden = new Set(chart.hidden[groupBy] ?? []);
@@ -135,6 +183,10 @@ export default function AnalyticsScreen() {
     setAppSetting(db, 'analyticsChart', next);
   };
   const setMode = (value: AmountMode) => updateChart({ mode: value });
+  const setTotalsGroupBy = (value: GroupBy) =>
+    updateChart({ totals: { ...chart.totals, groupBy: value } });
+  const setTotalsPeriod = (value: TotalsPeriod) =>
+    updateChart({ totals: { ...chart.totals, period: value } });
   const setGroupBy = (value: GroupBy) => updateChart({ groupBy: value });
   const setPicked = (keys: string[] | undefined) => {
     const picked = { ...chart.picked };
@@ -242,8 +294,23 @@ export default function AnalyticsScreen() {
           ((summary.last12Minor - summary.previous12Minor) / summary.previous12Minor) * 100,
         );
 
-  const top = mostExpensive(subscriptions);
-  const topMax = top.length > 0 ? monthlyCostMinor(top[0]) : 1;
+  // Total spent: every charge in the chosen period, added up per group.
+  const totalsFrom = periodStart(chart.totals.period, today, charges);
+  const totalsLabels = new Map<string, string>();
+  const totalsRows = groupTotals(
+    spendingByMonth(charges, convert, {
+      from: totalsFrom,
+      months: monthsBetween(totalsFrom, today),
+      mode,
+      groupOf: (c) => {
+        const group = chargeGroup(c, chart.totals.groupBy, strings.analytics.noCategory);
+        totalsLabels.set(group.key, group.label);
+        return group.key;
+      },
+    }),
+  );
+  const totalsSum = totalsRows.reduce((sum, row) => sum + row.totalMinor, 0);
+  const totalsShown = allTotals ? totalsRows : totalsRows.slice(0, TOTALS_ROWS);
 
   return (
     <ThemedView style={styles.container}>
@@ -286,7 +353,7 @@ export default function AnalyticsScreen() {
             />
           </View>
 
-          <Section title={strings.analytics.perMonthChart}>
+          <Section title={strings.analytics.perMonthChart} help={strings.analytics.perMonthHelp}>
             <View style={styles.total}>
               <ThemedText type="small" themeColor="textSecondary">
                 {strings.analytics.groupByLabel}
@@ -330,9 +397,6 @@ export default function AnalyticsScreen() {
               onChange={setPicked}
               onClose={() => setChoosing(false)}
             />
-            <ThemedText type="small" themeColor="textSecondary">
-              {strings.analytics.legendHint}
-            </ThemedText>
             <View style={styles.monthDetails}>
               <ThemedText type="smallBold">
                 {strings.analytics.monthTotal(
@@ -362,23 +426,60 @@ export default function AnalyticsScreen() {
                 </View>
               ))}
             </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              {loadingRates ? strings.analytics.loadingRates : strings.analytics.perMonthChartHint}
-            </ThemedText>
+            {loadingRates && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.analytics.loadingRates}
+              </ThemedText>
+            )}
           </Section>
 
-          <Section title={strings.analytics.mostExpensive}>
-            {top.map((sub) => {
-              const cost = monthlyCostMinor(sub);
-              return (
-                <Bar
-                  key={sub.id}
-                  label={sub.name}
-                  value={strings.analytics.monthlyEquivalent(money(Math.round(cost)))}
-                  fraction={cost / topMax}
-                />
-              );
-            })}
+          <Section title={strings.analytics.totals.title}>
+            <ChoiceChips
+              options={TOTALS_PERIODS}
+              value={chart.totals.period}
+              onChange={setTotalsPeriod}
+              label={(p) => strings.analytics.totals.periods[p]}
+            />
+            <ChoiceChips
+              options={GROUP_BY_OPTIONS}
+              value={chart.totals.groupBy}
+              onChange={setTotalsGroupBy}
+              label={(g) => strings.analytics.groupBy[g]}
+            />
+            <ThemedText type="smallBold">
+              {strings.analytics.totals.sum(
+                money(totalsSum),
+                totalsFrom.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+              )}
+            </ThemedText>
+            {totalsRows.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.analytics.totals.empty}
+              </ThemedText>
+            )}
+            {totalsShown.map((row) => (
+              <Bar
+                key={row.key}
+                label={totalsLabels.get(row.key) ?? row.key}
+                value={strings.analytics.totals.row(
+                  money(row.totalMinor),
+                  Math.round((row.totalMinor / totalsSum) * 100),
+                )}
+                fraction={row.totalMinor / totalsRows[0].totalMinor}
+              />
+            ))}
+            {totalsRows.length > TOTALS_ROWS && (
+              <Pressable
+                onPress={() => setAllTotals((value) => !value)}
+                accessibilityRole="button"
+                hitSlop={Spacing.two}>
+                <ThemedText type="small" style={{ color: palette.series[0] }}>
+                  {allTotals
+                    ? strings.analytics.totals.showFewer
+                    : strings.analytics.totals.showAll(totalsRows.length)}
+                </ThemedText>
+              </Pressable>
+            )}
           </Section>
         </ScrollView>
       </SafeAreaView>
@@ -409,6 +510,27 @@ const styles = StyleSheet.create({
   },
   total: {
     gap: Spacing.half,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  helpButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  help: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.two,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   card: {
     gap: Spacing.three,

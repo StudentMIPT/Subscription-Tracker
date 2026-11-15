@@ -1,25 +1,7 @@
-/** Spending numbers for the Analytics tab. Only subscriptions being paid for now (active) count. */
+/** Spending numbers for the Analytics tab, from the charge ledger. */
 import type { Charge } from '@/lib/ledger';
 import type { Converter } from '@/lib/rate-history';
-import {
-  addInterval,
-  daysBetween,
-  monthlyCostMinor,
-  parseDateString,
-  statusOn,
-  type Subscription,
-} from '@/lib/subscription';
-
-function paying(subs: Subscription[], today = new Date()): Subscription[] {
-  return subs.filter((s) => !s.archived && statusOn(s, today) === 'active');
-}
-
-/** The most expensive subscriptions by monthly cost. */
-export function mostExpensive(subs: Subscription[], limit = 5): Subscription[] {
-  return paying(subs)
-    .sort((a, b) => monthlyCostMinor(b) - monthlyCostMinor(a) || a.name.localeCompare(b.name))
-    .slice(0, limit);
-}
+import { addInterval, daysBetween, parseDateString } from '@/lib/subscription';
 
 // ---------- Spending over time, from the charge ledger ----------
 
@@ -166,6 +148,28 @@ export function groupTotals(months: MonthSpending[]): { key: string; totalMinor:
     .filter(([, total]) => total > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([key, totalMinor]) => ({ key, totalMinor }));
+}
+
+/** The periods the Total spent card can cover; each ends with the current month. */
+export type TotalsPeriod = 'month' | 'quarter' | 'year' | 'all';
+
+export const TOTALS_PERIODS: readonly TotalsPeriod[] = ['month', 'quarter', 'year', 'all'];
+
+/**
+ * The first month a Total spent period covers: this month, the last 3 or 12 months (this one
+ * included), or the month of the first charge for all time.
+ */
+export function periodStart(period: TotalsPeriod, today: Date, charges: Charge[]): Date {
+  const back = { month: 0, quarter: 2, year: 11 } as const;
+  if (period !== 'all') return new Date(today.getFullYear(), today.getMonth() - back[period], 1);
+  const first = charges.length > 0 ? parseDateString(charges[0].date) : null;
+  const start = first ?? today;
+  return new Date(start.getFullYear(), start.getMonth(), 1);
+}
+
+/** Months from the month of `from` up to and including the month of `to`. */
+export function monthsBetween(from: Date, to: Date): number {
+  return Math.max(1, monthIndex(to, from) + 1);
 }
 
 /** How many groups get their own colour unless you pick them yourself. */

@@ -2,7 +2,8 @@ import {
   chargeGroup,
   chartGroupKeys,
   groupTotals,
-  mostExpensive,
+  monthsBetween,
+  periodStart,
   spendingByMonth,
   spendingSummary,
   topGroups,
@@ -10,57 +11,8 @@ import {
 } from '@/lib/analytics';
 import type { Charge } from '@/lib/ledger';
 import type { Converter } from '@/lib/rate-history';
-import type { Subscription } from '@/lib/subscription';
-
-function sub(overrides: Partial<Subscription>): Subscription {
-  return {
-    id: 1,
-    name: 'Netflix',
-    plan: '',
-    icon: '',
-    reminderDays: null,
-    variableAmount: false,
-    amountMinor: 1299,
-    currency: 'USD',
-    billingCount: 1,
-    billingUnit: 'month',
-    nextChargeDate: '2026-10-20',
-    startDate: '',
-    category: 'Video',
-    subcategory: '',
-    paymentMethod: '',
-    status: 'active',
-    statusSince: '',
-    planSince: '',
-    notes: '',
-    archived: false,
-    ...overrides,
-  };
-}
 
 const today = new Date(2026, 9, 16);
-const subs = [
-  sub({ id: 1, name: 'Netflix', amountMinor: 1500, category: 'Video' }),
-  sub({ id: 2, name: 'YouTube', amountMinor: 1000, category: 'Video' }),
-  sub({
-    id: 3,
-    name: 'iCloud',
-    plan: '',
-    amountMinor: 12000,
-    billingUnit: 'year',
-    nextChargeDate: '2027-01-05',
-    startDate: '',
-    category: 'Cloud',
-  }),
-  sub({ id: 4, name: 'Trial', amountMinor: 99999, status: 'trial' }),
-  sub({ id: 5, name: 'Old', amountMinor: 99999, archived: true }),
-];
-
-describe('mostExpensive', () => {
-  it('ranks active subscriptions by monthly cost, ties by name', () => {
-    expect(mostExpensive(subs).map((s) => s.name)).toEqual(['Netflix', 'iCloud', 'YouTube']);
-  });
-});
 
 describe('spending over time', () => {
   const charge = (overrides: Partial<Charge>): Charge => ({
@@ -205,5 +157,15 @@ describe('spending over time', () => {
     // Picked order is kept; groups with nothing spent and anything past the limit are left out.
     expect(chartGroupKeys(months, ['F', 'G', 'Gone', 'A', 'B'], 2)).toEqual(['F', 'A']);
     expect(chartGroupKeys(months, [], 8)).toEqual([]);
+  });
+
+  it('finds where a Total spent period starts', () => {
+    const charges = [charge({ date: '2024-05-15' }), charge({ date: '2026-10-01' })];
+    expect(periodStart('month', today, charges)).toEqual(new Date(2026, 9, 1));
+    expect(periodStart('quarter', today, charges)).toEqual(new Date(2026, 7, 1));
+    expect(periodStart('year', today, charges)).toEqual(new Date(2025, 10, 1));
+    expect(periodStart('all', today, charges)).toEqual(new Date(2024, 4, 1));
+    expect(periodStart('all', today, [])).toEqual(new Date(2026, 9, 1));
+    expect(monthsBetween(new Date(2024, 4, 1), today)).toBe(30);
   });
 });
