@@ -1,6 +1,3 @@
-import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-
 import { BASE_CURRENCY } from '@/constants/currency';
 import { listCategoryTree, type CategoryNode } from '@/db/categories';
 import { getLiveRates, listRateHistory } from '@/db/live-rates';
@@ -14,8 +11,8 @@ import {
   listPastPlans,
   listCustomRates,
   listSubscriptions,
-  onSubscriptionsChanged,
 } from '@/db/subscriptions';
+import { useQuery, type Query } from '@/hooks/use-query';
 import { withDefaultRates, type Rates } from '@/lib/currency';
 import type { HistoryEntry } from '@/lib/history';
 import type { LedgerInput } from '@/lib/ledger';
@@ -27,30 +24,92 @@ import { priceLocationFor, type PriceLocation } from '@/lib/plan-prices';
 import type { PaymentMethod } from '@/lib/payment-methods';
 import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
 
-/** Bumps a counter on every write so the queries below re-run. */
-function useChangeVersion() {
-  const [version, setVersion] = useState(0);
-  useEffect(() => onSubscriptionsChanged(() => setVersion((v) => v + 1)), []);
-  return version;
-}
+// Each query is read once however many screens show it, and again only after a write to one of
+// its topics (see `useQuery`). The empty values below are shared, so "still loading" looks the
+// same from one render to the next.
+
+type History = { pastPlans: PastPlan[]; events: HistoryEntry[] };
+
+const NO_PAYMENTS: Payment[] = [];
+const NO_HISTORY: History = { pastPlans: [], events: [] };
+const NO_CATEGORIES: CategoryNode[] = [];
+const NO_METHODS: PaymentMethod[] = [];
+const NO_SNAPSHOTS: RateSnapshot[] = [];
+
+const SUBSCRIPTIONS: Query<Subscription[]> = {
+  key: 'subscriptions',
+  topics: ['subscriptions'],
+  load: listSubscriptions,
+};
+
+const CATEGORY_TREE: Query<CategoryNode[]> = {
+  key: 'categoryTree',
+  topics: ['categories'],
+  load: listCategoryTree,
+};
+
+const LIVE_RATES: Query<LiveRates | null> = {
+  key: 'liveRates',
+  topics: ['rates'],
+  load: getLiveRates,
+};
+
+const CUSTOM_RATES: Query<Rates> = {
+  key: 'customRates',
+  topics: ['rates'],
+  load: listCustomRates,
+};
+
+const RATES: Query<Rates> = {
+  key: 'rates',
+  topics: ['rates'],
+  load: async (db) => {
+    const [custom, live] = await Promise.all([listCustomRates(db), getLiveRates(db)]);
+    return withDefaultRates(custom, live?.rates);
+  },
+};
+
+/** Built-in rates, shown until the saved ones are read. */
+const DEFAULT_RATES = withDefaultRates({});
+
+const PAYMENT_METHODS: Query<PaymentMethod[]> = {
+  key: 'paymentMethods',
+  topics: ['paymentMethods'],
+  load: listPaymentMethods,
+};
+
+const APP_SETTINGS: Query<AppSettings> = {
+  key: 'appSettings',
+  topics: ['settings'],
+  load: (db) => getAppSettings(db, deviceRegion().currency),
+};
+
+const LEDGER_INPUTS: Query<LedgerInput[]> = {
+  key: 'ledgerInputs',
+  topics: ['subscriptions', 'payments'],
+  load: async (db) => {
+    const [subscriptions, pastPlans, payments] = await Promise.all([
+      listSubscriptions(db),
+      listAllPastPlans(db),
+      listAllPayments(db),
+    ]);
+    return subscriptions.map((subscription) => ({
+      subscription,
+      pastPlans: pastPlans.get(subscription.id) ?? [],
+      payments: payments.get(subscription.id) ?? [],
+    }));
+  },
+};
+
+const RATE_HISTORY: Query<RateSnapshot[]> = {
+  key: 'rateHistory',
+  topics: ['rateHistory'],
+  load: listRateHistory,
+};
 
 /** All subscriptions, or `null` while loading. */
 export function useSubscriptions(): Subscription[] | null {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [items, setItems] = useState<Subscription[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    listSubscriptions(db).then((rows) => {
-      if (active) setItems(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return items;
+  return useQuery(SUBSCRIPTIONS) ?? null;
 }
 
 /**
@@ -58,144 +117,61 @@ export function useSubscriptions(): Subscription[] | null {
  * Change plan, so the edit screen shows the new plan.
  */
 export function useSubscription(id: number): Subscription | null | undefined {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [item, setItem] = useState<Subscription | null | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-    getSubscription(db, id).then((row) => {
-      if (active) setItem(row);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, id, version]);
-
-  return item;
+  return useQuery<Subscription | null>({
+    key: `subscription:${id}`,
+    topics: ['subscriptions'],
+    load: (db) => getSubscription(db, id),
+  });
 }
 
 /** Bills logged for one subscription, newest first. */
 export function usePayments(id: number): Payment[] {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [payments, setPayments] = useState<Payment[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    listPayments(db, id).then((rows) => {
-      if (active) setPayments(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, id, version]);
-
-  return payments;
+  return (
+    useQuery<Payment[]>({
+      key: `payments:${id}`,
+      topics: ['payments'],
+      load: (db) => listPayments(db, id),
+    }) ?? NO_PAYMENTS
+  );
 }
 
 /** Past plans and the change log of one subscription, newest first. */
-export function useHistory(id: number): { pastPlans: PastPlan[]; events: HistoryEntry[] } {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [history, setHistory] = useState<{ pastPlans: PastPlan[]; events: HistoryEntry[] }>({
-    pastPlans: [],
-    events: [],
-  });
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([listPastPlans(db, id), listEvents(db, id)]).then(([pastPlans, events]) => {
-      if (active) setHistory({ pastPlans, events });
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, id, version]);
-
-  return history;
+export function useHistory(id: number): History {
+  return (
+    useQuery<History>({
+      key: `history:${id}`,
+      topics: ['subscriptions'],
+      load: async (db) => {
+        const [pastPlans, events] = await Promise.all([listPastPlans(db, id), listEvents(db, id)]);
+        return { pastPlans, events };
+      },
+    }) ?? NO_HISTORY
+  );
 }
 
 /** Categories with their subcategories, in display order. Empty while loading. */
 export function useCategoryTree(): CategoryNode[] {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [tree, setTree] = useState<CategoryNode[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    listCategoryTree(db).then((rows) => {
-      if (active) setTree(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return tree;
+  return useQuery(CATEGORY_TREE) ?? NO_CATEGORIES;
 }
 
 /** Exchange rates (units per 1 USD): defaults, then downloaded rates, then the user's own. */
 export function useRates(): Rates {
-  const live = useLiveRates();
-  return withDefaultRates(useCustomRates() ?? {}, live?.rates);
+  return useQuery(RATES) ?? DEFAULT_RATES;
 }
 
 /** The last downloaded rates, or `null` if there are none (or while loading). */
 export function useLiveRates(): LiveRates | null {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [live, setLive] = useState<LiveRates | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getLiveRates(db).then((value) => {
-      if (active) setLive(value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return live;
+  return useQuery(LIVE_RATES) ?? null;
 }
 
 /** Only the rates the user typed in, for the Settings screen. */
 export function useCustomRates(): Rates | null {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [custom, setCustom] = useState<Rates | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    listCustomRates(db).then((rows) => {
-      if (active) setCustom(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return custom;
+  return useQuery(CUSTOM_RATES) ?? null;
 }
 
 /** Saved payment methods, active ones first. Empty while loading. */
 export function usePaymentMethods(): PaymentMethod[] {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [methods, setMethods] = useState<PaymentMethod[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    listPaymentMethods(db).then((rows) => {
-      if (active) setMethods(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return methods;
+  return useQuery(PAYMENT_METHODS) ?? NO_METHODS;
 }
 
 /**
@@ -203,21 +179,7 @@ export function usePaymentMethods(): PaymentMethod[] {
  * phone's region until you pick one.
  */
 export function useAppSettings(): AppSettings | null {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [settings, setSettings] = useState<AppSettings | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getAppSettings(db, deviceRegion().currency).then((value) => {
-      if (active) setSettings(value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return settings;
+  return useQuery(APP_SETTINGS) ?? null;
 }
 
 /**
@@ -262,49 +224,12 @@ export function useFormOptions(): {
  * loading.
  */
 export function useLedgerInputs(): LedgerInput[] | null {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [inputs, setInputs] = useState<LedgerInput[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([listSubscriptions(db), listAllPastPlans(db), listAllPayments(db)]).then(
-      ([subscriptions, pastPlans, payments]) => {
-        if (!active) return;
-        setInputs(
-          subscriptions.map((subscription) => ({
-            subscription,
-            pastPlans: pastPlans.get(subscription.id) ?? [],
-            payments: payments.get(subscription.id) ?? [],
-          })),
-        );
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return inputs;
+  return useQuery(LEDGER_INPUTS) ?? null;
 }
 
 /** Every saved day of exchange rates, oldest first. Empty while loading. */
 export function useRateHistory(): RateSnapshot[] {
-  const db = useSQLiteContext();
-  const version = useChangeVersion();
-  const [history, setHistory] = useState<RateSnapshot[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    listRateHistory(db).then((rows) => {
-      if (active) setHistory(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, version]);
-
-  return history;
+  return useQuery(RATE_HISTORY) ?? NO_SNAPSHOTS;
 }
 
 /**

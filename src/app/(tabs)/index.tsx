@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { useRates, useSubscriptions, useTotalsCurrency } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
+import { useToday } from '@/hooks/use-today';
 import { strings } from '@/i18n/en';
 import { inCurrency } from '@/lib/currency';
 import {
@@ -36,7 +37,7 @@ export default function SubscriptionsScreen() {
   const totalsCurrency = useTotalsCurrency();
   const [showArchived, setShowArchived] = useState(false);
   const [filter, setFilter] = useState<ListFilter>(NO_FILTER);
-  const today = new Date();
+  const today = useToday();
 
   const openNew = () => router.push('/subscription/new');
   const openEdit = (item: Subscription) =>

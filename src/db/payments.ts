@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getSubscription, notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
+import { getSubscription } from '@/db/subscriptions';
 import { estimateAmount, type Payment } from '@/lib/payments';
 import { upcomingChargeDate } from '@/lib/subscription';
 
@@ -82,7 +83,8 @@ export async function logPayment(
     payment.currency,
   );
   await refreshEstimate(db, subscriptionId, now);
-  notifyChanged();
+  // The estimate may have moved the subscription's amount too.
+  notifyChanged('payments', 'subscriptions');
 }
 
 export async function deletePayment(
@@ -92,5 +94,6 @@ export async function deletePayment(
 ): Promise<void> {
   await db.runAsync('DELETE FROM payments WHERE id = ?', payment.id);
   await refreshEstimate(db, payment.subscriptionId, now);
-  notifyChanged();
+  // The estimate may have moved the subscription's amount too.
+  notifyChanged('payments', 'subscriptions');
 }

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
 import type { PaymentMethod, PaymentMethodInput, PaymentMethodType } from '@/lib/payment-methods';
 
 type Row = {
@@ -73,7 +73,8 @@ export async function savePaymentMethod(
       }
     });
   }
-  notifyChanged();
+  // A rename carries over to subscriptions and their past plans.
+  notifyChanged('paymentMethods', 'subscriptions');
   return true;
 }
 
@@ -86,11 +87,11 @@ export async function rememberPaymentMethod(db: SQLiteDatabase, name: string): P
      VALUES (?, 'other', (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM payment_methods))`,
     trimmed,
   );
-  if (result.changes > 0) notifyChanged();
+  if (result.changes > 0) notifyChanged('paymentMethods');
 }
 
 /** Deletes a method. Subscriptions that used it keep the name as plain text. */
 export async function deletePaymentMethod(db: SQLiteDatabase, id: number): Promise<void> {
   await db.runAsync('DELETE FROM payment_methods WHERE id = ?', id);
-  notifyChanged();
+  notifyChanged('paymentMethods');
 }

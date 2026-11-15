@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { BASE_CURRENCY } from '@/constants/currency';
-import { notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
 import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
 import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
 
@@ -123,5 +123,5 @@ export async function setAppSetting<K extends keyof AppSettings>(
     KEYS[key],
     JSON.stringify(value),
   );
-  notifyChanged();
+  notifyChanged('settings');
 }

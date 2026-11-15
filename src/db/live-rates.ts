@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
 import type { Rates } from '@/lib/currency';
 import { datedRateUrls, downloadLiveRates, downloadRates, type LiveRates } from '@/lib/live-rates';
 import type { RateSnapshot } from '@/lib/rate-history';
@@ -62,7 +62,7 @@ export async function refreshLiveRates(db: SQLiteDatabase): Promise<LiveRates> {
       JSON.stringify(live.rates),
     );
   });
-  notifyChanged();
+  notifyChanged('rates', 'rateHistory');
   return live;
 }
 
@@ -106,6 +106,6 @@ export async function fetchPastRates(db: SQLiteDatabase, dates: string[]): Promi
   } catch {
     // Offline or the source is down: keep what was saved and try again later.
   }
-  if (saved > 0) notifyChanged();
+  if (saved > 0) notifyChanged('rateHistory');
   return saved;
 }
