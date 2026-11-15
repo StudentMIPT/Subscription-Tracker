@@ -22,6 +22,11 @@ export const strings = {
     showArchived: (n: number) => `Show archived (${n})`,
     hideArchived: 'Hide archived',
     archived: 'Archived',
+    searchPlaceholder: 'Search name, plan, category, card…',
+    showing: (shown: number, total: number, amount: string) =>
+      `Showing ${shown} of ${total} · ${amount} per month`,
+    clearFilters: 'Clear',
+    noMatches: 'Nothing matches. Try another word or clear the filters.',
   },
   row: {
     today: 'Today',
