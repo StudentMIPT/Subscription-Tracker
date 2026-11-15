@@ -1,11 +1,13 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
+import { AnalyticsFilter } from '@/components/analytics-filter';
 import { ChartGroupsSheet } from '@/components/chart-groups-sheet';
+import { SelectField } from '@/components/select-field';
 import { ChartLegend, SpendingChart, type ChartGroup } from '@/components/spending-chart';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -22,6 +24,7 @@ import { usePastRateSync } from '@/hooks/use-past-rate-sync';
 import {
   useAppSettings,
   useLedgerInputs,
+  usePaymentMethods,
   useRateHistory,
   useRates,
   useTotalsCurrency,
@@ -30,20 +33,28 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import {
   chargeGroup,
+  filterChoices,
+  isFilterOn,
+  matchesFilter,
   GROUP_BY_OPTIONS,
-  mostExpensive,
+  monthKey,
+  periodRange,
+  spendingByMonth,
+  TOTALS_PERIODS,
   spendingSummary,
   chartGroupKeys,
   groupTotals,
   withoutGroups,
   type AmountMode,
+  type ChargeFilter,
   type GroupBy,
+  type TotalsPeriod,
 } from '@/lib/analytics';
 import { inCurrency } from '@/lib/currency';
-import { buildLedger } from '@/lib/ledger';
+import { buildLedger, type Charge } from '@/lib/ledger';
 import { missingRateDates } from '@/lib/live-rates';
 import { makeConverter } from '@/lib/rate-history';
-import { formatMoney, monthlyCostMinor, monthlyTotalMinor, toDateString } from '@/lib/subscription';
+import { formatMoney, monthlyTotalMinor, toDateString } from '@/lib/subscription';
 
 function Bar({ label, value, fraction }: { label: string; value: string; fraction: number }) {
   const theme = useTheme();
@@ -69,14 +80,95 @@ function Bar({ label, value, fraction }: { label: string; value: string; fractio
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  help,
+  children,
+}: {
+  title: string;
+  /** Tips shown under the title when you tap "?" at the top right. */
+  help?: string[];
+  children: ReactNode;
+}) {
   const theme = useTheme();
+  const [showHelp, setShowHelp] = useState(false);
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        {title}
-      </ThemedText>
+      <View style={styles.sectionHeader}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.flex}>
+          {title}
+        </ThemedText>
+        {help && (
+          <Pressable
+            onPress={() => setShowHelp((value) => !value)}
+            accessibilityRole="button"
+            accessibilityLabel={strings.analytics.helpLabel(title)}
+            accessibilityState={{ expanded: showHelp }}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [
+              styles.helpButton,
+              {
+                backgroundColor: showHelp ? theme.tint : 'transparent',
+                borderColor: theme.tint,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="smallBold" style={{ color: showHelp ? theme.onTint : theme.tint }}>
+              ?
+            </ThemedText>
+          </Pressable>
+        )}
+      </View>
+      {help && showHelp && (
+        <View style={[styles.help, { backgroundColor: theme.background }]}>
+          {help.map((line) => (
+            <ThemedText key={line} type="small" themeColor="textSecondary">
+              {line}
+            </ThemedText>
+          ))}
+        </View>
+      )}
       {children}
+    </View>
+  );
+}
+
+/** "‹  Mar 2025  ›": a month you step back and forth, within `min` and `max`. */
+function MonthStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: Date;
+  min: Date;
+  max: Date;
+  onChange: (month: Date) => void;
+}) {
+  const theme = useTheme();
+  const step = (by: number) => onChange(new Date(value.getFullYear(), value.getMonth() + by, 1));
+  const name = value.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const arrow = (by: number, disabled: boolean, text: string, a11y: string) => (
+    <Pressable
+      onPress={() => step(by)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+      <ThemedText style={{ color: disabled ? theme.textSecondary : theme.tint }}>{text}</ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.stepper}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.stepLabel}>
+        {label}
+      </ThemedText>
+      {arrow(-1, value <= min, '‹', strings.analytics.totals.earlier(label))}
+      <ThemedText style={styles.stepValue}>{name}</ThemedText>
+      {arrow(1, value >= max, '›', strings.analytics.totals.later(label))}
     </View>
   );
 }
@@ -106,6 +198,8 @@ const MODES: AmountMode[] = ['paid', 'spread'];
 const AHEAD_MONTHS = 6;
 /** The current month's bar: the last of the 12 months up to now. */
 const THIS_MONTH = 11;
+/** Rows in Total spent before "Show all". */
+const TOTALS_ROWS = 8;
 
 export default function AnalyticsScreen() {
   const db = useSQLiteContext();
@@ -114,11 +208,15 @@ export default function AnalyticsScreen() {
   const history = useRateHistory();
   const currency = useTotalsCurrency();
   const settings = useAppSettings();
+  const paymentMethods = usePaymentMethods();
+  const countries = new Map(paymentMethods.map((m) => [m.name, m.country]));
+  const countryOf = (method: string) => countries.get(method) ?? '';
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Kept here too so a tap answers at once; every change is also saved for next time.
   const [chartChoice, setChartChoice] = useState<ChartSettings | null>(null);
   const [selected, setSelected] = useState(THIS_MONTH);
   const [choosing, setChoosing] = useState(false);
+  const [allTotals, setAllTotals] = useState(false);
   const chart = chartChoice ?? settings?.analyticsChart ?? DEFAULT_CHART_SETTINGS;
   const { mode, groupBy } = chart;
   const hidden = new Set(chart.hidden[groupBy] ?? []);
@@ -135,6 +233,10 @@ export default function AnalyticsScreen() {
     setAppSetting(db, 'analyticsChart', next);
   };
   const setMode = (value: AmountMode) => updateChart({ mode: value });
+  const setTotalsGroupBy = (value: GroupBy) =>
+    updateChart({ totals: { ...chart.totals, groupBy: value } });
+  const setTotalsPeriod = (value: TotalsPeriod) =>
+    updateChart({ totals: { ...chart.totals, period: value } });
   const setGroupBy = (value: GroupBy) => updateChart({ groupBy: value });
   const setPicked = (keys: string[] | undefined) => {
     const picked = { ...chart.picked };
@@ -154,13 +256,19 @@ export default function AnalyticsScreen() {
 
   // Every charge up to the end of the planned months, so the current month includes charges still
   // ahead. The React Compiler memoizes these, so they rerun only when their inputs change.
-  const charges = inputs
+  const allCharges = inputs
     ? buildLedger(
         inputs,
         today,
         new Date(today.getFullYear(), today.getMonth() + 1 + AHEAD_MONTHS, 1),
       )
     : [];
+  // The Filter at the top narrows everything on the screen to the charges that match.
+  const fallbacks = strings.analytics.fallbacks;
+  const filtered = isFilterOn(chart.filter);
+  const passes = (c: Charge) => matchesFilter(c, chart.filter, fallbacks, countryOf);
+  const charges = filtered ? allCharges.filter(passes) : allCharges;
+  const setFilter = (filter: ChargeFilter) => updateChart({ filter });
   const missing = missingRateDates(
     charges.map((c) => c.date),
     todayKey,
@@ -175,7 +283,7 @@ export default function AnalyticsScreen() {
     today,
     mode,
     (c) => {
-      const group = chargeGroup(c, groupBy, strings.analytics.noCategory);
+      const group = chargeGroup(c, groupBy, strings.analytics.fallbacks, countryOf);
       labels.set(group.key, group.label);
       return group.key;
     },
@@ -190,10 +298,29 @@ export default function AnalyticsScreen() {
     );
   }
 
-  const stored = inputs.map((input) => input.subscription);
+  // A subscription counts toward "per month now" when its current plan would pass the filter.
+  const stored = inputs
+    .map((input) => input.subscription)
+    .filter(
+      (sub) =>
+        !filtered ||
+        passes({
+          subscriptionId: sub.id,
+          name: sub.name,
+          date: todayKey,
+          amountMinor: sub.amountMinor,
+          currency: sub.currency,
+          category: sub.category,
+          subcategory: sub.subcategory,
+          paymentMethod: sub.paymentMethod,
+          billingCount: sub.billingCount,
+          billingUnit: sub.billingUnit,
+          logged: false,
+        }),
+    );
   const subscriptions = inCurrency(stored, rates, currency);
   const monthly = monthlyTotalMinor(subscriptions);
-  if (monthly === 0 && summary.last12Minor === 0) {
+  if (!filtered && monthly === 0 && summary.last12Minor === 0) {
     return <EmptyState title={strings.analytics.title} message={strings.analytics.emptyMessage} />;
   }
 
@@ -242,8 +369,36 @@ export default function AnalyticsScreen() {
           ((summary.last12Minor - summary.previous12Minor) / summary.previous12Minor) * 100,
         );
 
-  const top = mostExpensive(subscriptions);
-  const topMax = top.length > 0 ? monthlyCostMinor(top[0]) : 1;
+  // Total spent: every charge in the chosen period, added up per group.
+  const totalsRange = periodRange(chart.totals.period, today, charges, chart.totals);
+  const totalsFrom = totalsRange.from;
+  const totalsTo = new Date(
+    totalsFrom.getFullYear(),
+    totalsFrom.getMonth() + totalsRange.months - 1,
+    1,
+  );
+  // Custom periods reach from the first charge to the last planned month.
+  const firstMonth = periodRange('all', today, charges).from;
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() + AHEAD_MONTHS, 1);
+  const setCustom = (from: Date, to: Date) =>
+    updateChart({ totals: { ...chart.totals, from: monthKey(from), to: monthKey(to) } });
+  const shortMonth = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const totalsLabels = new Map<string, string>();
+  const totalsRows = groupTotals(
+    spendingByMonth(charges, convert, {
+      from: totalsFrom,
+      months: totalsRange.months,
+      mode,
+      groupOf: (c) => {
+        const group = chargeGroup(c, chart.totals.groupBy, strings.analytics.fallbacks, countryOf);
+        totalsLabels.set(group.key, group.label);
+        return group.key;
+      },
+    }),
+  );
+  const totalsSum = totalsRows.reduce((sum, row) => sum + row.totalMinor, 0);
+  const totalsShown = allTotals ? totalsRows : totalsRows.slice(0, TOTALS_ROWS);
 
   return (
     <ThemedView style={styles.container}>
@@ -255,6 +410,12 @@ export default function AnalyticsScreen() {
               {strings.analytics.inCurrency(currency)}
             </ThemedText>
           </View>
+
+          <AnalyticsFilter
+            filter={chart.filter}
+            choices={filterChoices(allCharges, fallbacks, countryOf)}
+            onChange={setFilter}
+          />
 
           <View style={styles.total}>
             <ThemedText type="subtitle">{money(monthly)}</ThemedText>
@@ -286,18 +447,14 @@ export default function AnalyticsScreen() {
             />
           </View>
 
-          <Section title={strings.analytics.perMonthChart}>
-            <View style={styles.total}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {strings.analytics.groupByLabel}
-              </ThemedText>
-              <ChoiceChips
-                options={GROUP_BY_OPTIONS}
-                value={groupBy}
-                onChange={setGroupBy}
-                label={(g) => strings.analytics.groupBy[g]}
-              />
-            </View>
+          <Section title={strings.analytics.perMonthChart} help={strings.analytics.perMonthHelp}>
+            <SelectField
+              label={strings.analytics.groupByLabel}
+              options={GROUP_BY_OPTIONS}
+              value={groupBy}
+              onChange={setGroupBy}
+              optionLabel={(g) => strings.analytics.groupBy[g]}
+            />
             <SpendingChart
               months={shown}
               firstAhead={THIS_MONTH + 1}
@@ -330,9 +487,6 @@ export default function AnalyticsScreen() {
               onChange={setPicked}
               onClose={() => setChoosing(false)}
             />
-            <ThemedText type="small" themeColor="textSecondary">
-              {strings.analytics.legendHint}
-            </ThemedText>
             <View style={styles.monthDetails}>
               <ThemedText type="smallBold">
                 {strings.analytics.monthTotal(
@@ -362,23 +516,82 @@ export default function AnalyticsScreen() {
                 </View>
               ))}
             </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              {loadingRates ? strings.analytics.loadingRates : strings.analytics.perMonthChartHint}
-            </ThemedText>
+            {loadingRates && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.analytics.loadingRates}
+              </ThemedText>
+            )}
           </Section>
 
-          <Section title={strings.analytics.mostExpensive}>
-            {top.map((sub) => {
-              const cost = monthlyCostMinor(sub);
-              return (
-                <Bar
-                  key={sub.id}
-                  label={sub.name}
-                  value={strings.analytics.monthlyEquivalent(money(Math.round(cost)))}
-                  fraction={cost / topMax}
+          <Section title={strings.analytics.totals.title}>
+            <ChoiceChips
+              options={TOTALS_PERIODS}
+              value={chart.totals.period}
+              onChange={setTotalsPeriod}
+              label={(p) => strings.analytics.totals.periods[p]}
+            />
+            {chart.totals.period === 'custom' && (
+              <View style={styles.steppers}>
+                <MonthStepper
+                  label={strings.analytics.totals.from}
+                  value={totalsFrom}
+                  min={firstMonth}
+                  max={totalsTo}
+                  onChange={(month) => setCustom(month, totalsTo)}
                 />
-              );
-            })}
+                <MonthStepper
+                  label={strings.analytics.totals.to}
+                  value={totalsTo}
+                  min={totalsFrom}
+                  max={lastMonth}
+                  onChange={(month) => setCustom(totalsFrom, month)}
+                />
+              </View>
+            )}
+            <SelectField
+              label={strings.analytics.totals.groupByLabel}
+              options={GROUP_BY_OPTIONS}
+              value={chart.totals.groupBy}
+              onChange={setTotalsGroupBy}
+              optionLabel={(g) => strings.analytics.groupBy[g]}
+            />
+            <ThemedText type="smallBold">
+              {chart.totals.period === 'custom'
+                ? strings.analytics.totals.sumBetween(
+                    money(totalsSum),
+                    shortMonth(totalsFrom),
+                    shortMonth(totalsTo),
+                  )
+                : strings.analytics.totals.sum(money(totalsSum), shortMonth(totalsFrom))}
+            </ThemedText>
+            {totalsRows.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.analytics.totals.empty}
+              </ThemedText>
+            )}
+            {totalsShown.map((row) => (
+              <Bar
+                key={row.key}
+                label={totalsLabels.get(row.key) ?? row.key}
+                value={strings.analytics.totals.row(
+                  money(row.totalMinor),
+                  Math.round((row.totalMinor / totalsSum) * 100),
+                )}
+                fraction={row.totalMinor / totalsRows[0].totalMinor}
+              />
+            ))}
+            {totalsRows.length > TOTALS_ROWS && (
+              <Pressable
+                onPress={() => setAllTotals((value) => !value)}
+                accessibilityRole="button"
+                hitSlop={Spacing.two}>
+                <ThemedText type="small" style={{ color: palette.series[0] }}>
+                  {allTotals
+                    ? strings.analytics.totals.showFewer
+                    : strings.analytics.totals.showAll(totalsRows.length)}
+                </ThemedText>
+              </Pressable>
+            )}
           </Section>
         </ScrollView>
       </SafeAreaView>
@@ -409,6 +622,48 @@ const styles = StyleSheet.create({
   },
   total: {
     gap: Spacing.half,
+  },
+  steppers: {
+    gap: Spacing.one,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  stepLabel: {
+    width: 44,
+  },
+  stepButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValue: {
+    minWidth: 96,
+    textAlign: 'center',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  helpButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  help: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.two,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   card: {
     gap: Spacing.three,

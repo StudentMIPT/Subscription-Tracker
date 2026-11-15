@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/subscriptions';
-import type { AmountMode, GroupBy } from '@/lib/analytics';
+import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
 import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
 
 /** How the Spent per month chart was last set up. */
@@ -18,6 +18,16 @@ export type ChartSettings = {
   picked: Partial<Record<GroupBy, string[]>>;
   /** Groups left out of the chart entirely (not even in Everything else), per grouping. */
   excluded: Partial<Record<GroupBy, string[]>>;
+  /** Which charges the whole Analytics screen counts. */
+  filter: ChargeFilter;
+  /** The Total spent card: what it adds up by and over which period. */
+  totals: {
+    groupBy: GroupBy;
+    period: TotalsPeriod;
+    /** The custom period's first and last month, `YYYY-MM`. */
+    from?: string;
+    to?: string;
+  };
 };
 
 export const DEFAULT_CHART_SETTINGS: ChartSettings = {
@@ -26,6 +36,8 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   hidden: {},
   picked: {},
   excluded: {},
+  filter: {},
+  totals: { groupBy: 'category', period: 'year' },
 };
 
 export type AppSettings = {
@@ -92,7 +104,11 @@ export async function getAppSettings(
     totalsCurrency: read('totalsCurrency'),
     // Fields added later fall back to their defaults.
     reminders: { ...DEFAULT_REMINDER_SETTINGS, ...read('reminders') },
-    analyticsChart: { ...DEFAULT_CHART_SETTINGS, ...read('analyticsChart') },
+    analyticsChart: {
+      ...DEFAULT_CHART_SETTINGS,
+      ...read('analyticsChart'),
+      totals: { ...DEFAULT_CHART_SETTINGS.totals, ...read('analyticsChart').totals },
+    },
   };
 }
 

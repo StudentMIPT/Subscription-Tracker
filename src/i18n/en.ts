@@ -2,7 +2,7 @@
  * All user-facing strings live here so a translation can be added later by
  * providing another object with the same shape.
  */
-import type { GroupBy } from '@/lib/analytics';
+import type { GroupBy, TotalsPeriod } from '@/lib/analytics';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -227,25 +227,67 @@ export const strings = {
     noComparison: 'not enough history',
     change: (percent: number) => `${percent > 0 ? '+' : ''}${percent}%`,
     perMonthChart: 'Spent per month',
-    perMonthChartHint:
+    helpLabel: (title: string) => `About ${title}`,
+    perMonthHelp: [
       'Tap a month to see what it was spent on. Faded months ahead are planned charges from your billing schedule.',
+      'Tap a name under the chart to leave it out for a moment; tap again to bring it back. "Choose…" picks which items get their own colour, or hides one for good.',
+      "Amounts in other currencies are converted at the rate of their own date: the exact day for the last 90 days, the 1st of the month before that. Planned months use today's rate.",
+    ],
+    totals: {
+      title: 'Total spent',
+      groupByLabel: 'Split by',
+      periods: {
+        month: '1M',
+        quarter: '3M',
+        year: '12M',
+        all: 'All',
+        custom: 'Custom',
+      } satisfies Record<TotalsPeriod, string>,
+      from: 'From',
+      to: 'To',
+      earlier: (end: string) => `${end}: a month earlier`,
+      later: (end: string) => `${end}: a month later`,
+      sum: (amount: string, since: string) => `${amount} since ${since}`,
+      sumBetween: (amount: string, from: string, to: string) => `${amount} from ${from} to ${to}`,
+      row: (amount: string, percent: number) => `${amount} · ${percent}%`,
+      empty: 'Nothing was charged in this period.',
+      showAll: (n: number) => `Show all ${n}`,
+      showFewer: 'Show fewer',
+    },
     groupByLabel: 'Colours show',
     groupBy: {
       category: 'Category',
       subcategory: 'Subcategory',
       subscription: 'Subscription',
+      paymentMethod: 'Payment method',
+      country: 'Card country',
+      currency: 'Currency',
     } satisfies Record<GroupBy, string>,
-    legendHint: 'Tap a name to leave it out of the chart; tap again to bring it back.',
+    filter: {
+      button: 'Filter',
+      buttonCount: (n: number) => `Filter · ${n}`,
+      title: 'Filter',
+      hint: 'Count only the charges that match. Within one kind any pick counts (Entertainment or Music); across kinds all must match (and paid with Revolut). Applies to everything on this screen.',
+      clear: 'Clear',
+      selectAll: 'Select all',
+      selectNone: 'Unselect all',
+    },
     choose: {
       button: {
         category: 'Choose categories…',
         subcategory: 'Choose subcategories…',
         subscription: 'Choose subscriptions…',
+        paymentMethod: 'Choose payment methods…',
+        country: 'Choose countries…',
+        currency: 'Choose currencies…',
       } satisfies Record<GroupBy, string>,
       title: {
         category: 'Categories on the chart',
         subcategory: 'Subcategories on the chart',
         subscription: 'Subscriptions on the chart',
+        paymentMethod: 'Payment methods on the chart',
+        country: 'Card countries on the chart',
+        currency: 'Currencies on the chart',
       } satisfies Record<GroupBy, string>,
       hint: (max: number) =>
         `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Hide takes one off the chart completely. Amounts are totals over the months on the chart.`,
@@ -268,11 +310,14 @@ export const strings = {
     nothingPlanned: 'Nothing is planned for this month.',
     everythingElse: 'Everything else',
     noCategory: 'No category',
+    fallbacks: {
+      noCategory: 'No category',
+      noPaymentMethod: 'No payment method',
+      noCountry: 'Country not set',
+    },
     monthTotal: (month: string, amount: string) => `${month}: ${amount}`,
     nothingThisMonth: 'Nothing was charged this month.',
     loadingRates: 'Downloading past exchange rates…',
-    mostExpensive: 'Most expensive',
-    monthlyEquivalent: (amount: string) => `${amount}/mo`,
   },
   settings: {
     title: 'Settings',

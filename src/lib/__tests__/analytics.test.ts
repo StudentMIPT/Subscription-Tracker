@@ -1,8 +1,15 @@
 import {
   chargeGroup,
+  filterChoices,
+  filterCount,
+  matchesFilter,
   chartGroupKeys,
   groupTotals,
-  mostExpensive,
+  monthKey,
+  monthsBetween,
+  parseMonthKey,
+  periodRange,
+  periodStart,
   spendingByMonth,
   spendingSummary,
   topGroups,
@@ -10,57 +17,8 @@ import {
 } from '@/lib/analytics';
 import type { Charge } from '@/lib/ledger';
 import type { Converter } from '@/lib/rate-history';
-import type { Subscription } from '@/lib/subscription';
-
-function sub(overrides: Partial<Subscription>): Subscription {
-  return {
-    id: 1,
-    name: 'Netflix',
-    plan: '',
-    icon: '',
-    reminderDays: null,
-    variableAmount: false,
-    amountMinor: 1299,
-    currency: 'USD',
-    billingCount: 1,
-    billingUnit: 'month',
-    nextChargeDate: '2026-10-20',
-    startDate: '',
-    category: 'Video',
-    subcategory: '',
-    paymentMethod: '',
-    status: 'active',
-    statusSince: '',
-    planSince: '',
-    notes: '',
-    archived: false,
-    ...overrides,
-  };
-}
 
 const today = new Date(2026, 9, 16);
-const subs = [
-  sub({ id: 1, name: 'Netflix', amountMinor: 1500, category: 'Video' }),
-  sub({ id: 2, name: 'YouTube', amountMinor: 1000, category: 'Video' }),
-  sub({
-    id: 3,
-    name: 'iCloud',
-    plan: '',
-    amountMinor: 12000,
-    billingUnit: 'year',
-    nextChargeDate: '2027-01-05',
-    startDate: '',
-    category: 'Cloud',
-  }),
-  sub({ id: 4, name: 'Trial', amountMinor: 99999, status: 'trial' }),
-  sub({ id: 5, name: 'Old', amountMinor: 99999, archived: true }),
-];
-
-describe('mostExpensive', () => {
-  it('ranks active subscriptions by monthly cost, ties by name', () => {
-    expect(mostExpensive(subs).map((s) => s.name)).toEqual(['Netflix', 'iCloud', 'YouTube']);
-  });
-});
 
 describe('spending over time', () => {
   const charge = (overrides: Partial<Charge>): Charge => ({
@@ -163,21 +121,35 @@ describe('spending over time', () => {
     expect(summary.last12Minor).toBe(1000);
   });
 
-  it('groups by category, subcategory or subscription', () => {
+  it('groups by category, subcategory, subscription, payment method, country or currency', () => {
+    const names = {
+      noCategory: 'No category',
+      noPaymentMethod: 'No method',
+      noCountry: 'No country',
+    };
     const c = charge({ subscriptionId: 7, name: 'Spotify', category: '', subcategory: 'Music' });
-    expect(chargeGroup(c, 'category', 'No category')).toEqual({
+    expect(chargeGroup(c, 'category', names)).toEqual({
       key: 'No category',
       label: 'No category',
     });
-    expect(chargeGroup(c, 'subcategory', 'No category')).toEqual({
+    expect(chargeGroup(c, 'subcategory', names)).toEqual({
       key: 'No category › Music',
       label: 'Music',
     });
-    expect(chargeGroup(charge({ category: 'Video' }), 'subcategory', 'x')).toEqual({
+    expect(chargeGroup(charge({ category: 'Video' }), 'subcategory', names)).toEqual({
       key: 'Video',
       label: 'Video',
     });
-    expect(chargeGroup(c, 'subscription', 'No category')).toEqual({ key: '#7', label: 'Spotify' });
+    expect(chargeGroup(c, 'subscription', names)).toEqual({ key: '#7', label: 'Spotify' });
+    const paid = charge({ paymentMethod: 'TBC Visa', currency: 'GEL' });
+    const countryOf = (m: string) => (m === 'TBC Visa' ? 'Georgia' : '');
+    expect(chargeGroup(paid, 'paymentMethod', names).label).toBe('TBC Visa');
+    expect(chargeGroup(paid, 'country', names, countryOf).label).toBe('Georgia');
+    expect(chargeGroup(charge({ paymentMethod: 'Cash' }), 'country', names, countryOf).label).toBe(
+      'No country',
+    );
+    expect(chargeGroup(charge({}), 'paymentMethod', names).label).toBe('No method');
+    expect(chargeGroup(paid, 'currency', names).label).toBe('GEL');
   });
 
   it('takes hidden groups out of the groups and the totals', () => {
@@ -205,5 +177,46 @@ describe('spending over time', () => {
     // Picked order is kept; groups with nothing spent and anything past the limit are left out.
     expect(chartGroupKeys(months, ['F', 'G', 'Gone', 'A', 'B'], 2)).toEqual(['F', 'A']);
     expect(chartGroupKeys(months, [], 8)).toEqual([]);
+  });
+
+  it('finds where a Total spent period starts', () => {
+    const charges = [charge({ date: '2024-05-15' }), charge({ date: '2026-10-01' })];
+    expect(periodStart('month', today, charges)).toEqual(new Date(2026, 9, 1));
+    expect(periodStart('quarter', today, charges)).toEqual(new Date(2026, 7, 1));
+    expect(periodStart('year', today, charges)).toEqual(new Date(2025, 10, 1));
+    expect(periodStart('all', today, charges)).toEqual(new Date(2024, 4, 1));
+    expect(periodStart('all', today, [])).toEqual(new Date(2026, 9, 1));
+    expect(monthsBetween(new Date(2024, 4, 1), today)).toBe(30);
+  });
+
+  it('covers a custom range of months', () => {
+    expect(monthKey(new Date(2026, 2, 9))).toBe('2026-03');
+    expect(parseMonthKey('2026-13')).toBeNull();
+    expect(periodRange('custom', today, [], { from: '2025-03', to: '2025-05' })).toEqual({
+      from: new Date(2025, 2, 1),
+      months: 3,
+    });
+    // Reversed ends are swapped; a missing range means the last 12 months.
+    expect(periodRange('custom', today, [], { from: '2025-05', to: '2025-03' }).months).toBe(3);
+    expect(periodRange('custom', today, [])).toEqual({ from: new Date(2025, 10, 1), months: 12 });
+  });
+
+  it('filters charges: any picked value of a kind, every kind with picks', () => {
+    const names = {
+      noCategory: 'No category',
+      noPaymentMethod: 'No method',
+      noCountry: 'No country',
+    };
+    const a = charge({ category: 'Entertainment', paymentMethod: 'Revolut' });
+    const b = charge({ category: 'Entertainment', paymentMethod: 'TBC Visa' });
+    const c = charge({ category: 'Music', paymentMethod: 'Revolut' });
+    const filter = { category: ['Entertainment', 'Video'], paymentMethod: ['Revolut'] };
+    expect([a, b, c].map((x) => matchesFilter(x, filter, names))).toEqual([true, false, false]);
+    expect(matchesFilter(c, {}, names)).toBe(true);
+    expect(filterCount(filter)).toBe(3);
+    expect(filterChoices([a, b, c], names).category.map((g) => g.label)).toEqual([
+      'Entertainment',
+      'Music',
+    ]);
   });
 });
