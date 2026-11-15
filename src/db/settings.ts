@@ -16,6 +16,8 @@ export type ChartSettings = {
    * biggest ones are picked automatically.
    */
   picked: Partial<Record<GroupBy, string[]>>;
+  /** Groups left out of the chart entirely (not even in Everything else), per grouping. */
+  excluded: Partial<Record<GroupBy, string[]>>;
 };
 
 export const DEFAULT_CHART_SETTINGS: ChartSettings = {
@@ -23,6 +25,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   groupBy: 'category',
   hidden: {},
   picked: {},
+  excluded: {},
 };
 
 export type AppSettings = {

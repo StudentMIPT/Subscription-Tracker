@@ -248,7 +248,7 @@ export const strings = {
         subscription: 'Subscriptions on the chart',
       } satisfies Record<GroupBy, string>,
       hint: (max: number) =>
-        `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Amounts are totals over the months on the chart.`,
+        `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Hide takes one off the chart completely. Amounts are totals over the months on the chart.`,
       automatic: 'Use the 5 biggest',
       automaticOn: 'Showing the 5 biggest',
       full: (max: number) =>
@@ -256,6 +256,11 @@ export const strings = {
       search: 'Search',
       inColour: 'In their own colour',
       inRest: 'In Everything else',
+      offChart: 'Not on the chart',
+      hide: 'Hide',
+      show: 'Show',
+      hideLabel: (name: string) => `Take ${name} off the chart`,
+      showLabel: (name: string) => `Put ${name} back on the chart`,
       done: 'Done',
     },
     planned: (month: string) => `${month} (planned)`,

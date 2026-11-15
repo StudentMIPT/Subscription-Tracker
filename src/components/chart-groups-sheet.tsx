@@ -22,6 +22,10 @@ type ChartGroupsSheetProps = {
   colors: readonly string[];
   restColor: string;
   money: (minor: number) => string;
+  /** Groups taken off the chart entirely. */
+  excluded: ReadonlySet<string>;
+  /** Takes a group off the chart (`true`) or puts it back. */
+  onExclude: (key: string, out: boolean) => void;
   /** A new list of picked groups, or `undefined` to go back to the biggest ones. */
   onChange: (picked: string[] | undefined) => void;
   onClose: () => void;
@@ -40,6 +44,8 @@ export function ChartGroupsSheet({
   groups,
   shown,
   automatic,
+  excluded,
+  onExclude,
   colors,
   restColor,
   money,
@@ -72,7 +78,11 @@ export function ChartGroupsSheet({
     },
     {
       title: strings.analytics.choose.inRest,
-      data: matching.filter((g) => !shown.includes(g.key)),
+      data: matching.filter((g) => !shown.includes(g.key) && !excluded.has(g.key)),
+    },
+    {
+      title: strings.analytics.choose.offChart,
+      data: matching.filter((g) => excluded.has(g.key)),
     },
   ].filter((section) => section.data.length > 0);
 
@@ -144,33 +154,55 @@ export function ChartGroupsSheet({
             ) : undefined
           }
           renderItem={({ item }) => {
+            const out = excluded.has(item.key);
             const index = shown.indexOf(item.key);
             const on = index >= 0;
-            const disabled = !on && full;
+            const disabled = !on && !out && full;
             return (
-              <Pressable
-                onPress={() => toggle(item.key)}
-                disabled={disabled}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on, disabled }}
-                style={({ pressed }) => [
-                  styles.row,
-                  disabled && styles.disabled,
-                  pressed && styles.pressed,
-                ]}>
-                <View
-                  style={[styles.swatch, { backgroundColor: on ? colors[index] : restColor }]}
-                />
-                <ThemedText numberOfLines={1} style={styles.flex}>
-                  {item.label}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {money(item.totalMinor)}
-                </ThemedText>
-                <ThemedText style={[styles.check, { color: theme.tint }]}>
-                  {on ? '✓' : ''}
-                </ThemedText>
-              </Pressable>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => (out ? onExclude(item.key, false) : toggle(item.key))}
+                  disabled={disabled}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on, disabled }}
+                  style={({ pressed }) => [
+                    styles.rowMain,
+                    (disabled || out) && styles.disabled,
+                    pressed && styles.pressed,
+                  ]}>
+                  <View
+                    style={[
+                      styles.swatch,
+                      out
+                        ? { borderWidth: 1.5, borderColor: theme.textSecondary }
+                        : { backgroundColor: on ? colors[index] : restColor },
+                    ]}
+                  />
+                  <ThemedText numberOfLines={1} style={[styles.flex, out && styles.struck]}>
+                    {item.label}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {money(item.totalMinor)}
+                  </ThemedText>
+                  <ThemedText style={[styles.check, { color: theme.tint }]}>
+                    {on ? '✓' : ''}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => onExclude(item.key, !out)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    out
+                      ? strings.analytics.choose.showLabel(item.label)
+                      : strings.analytics.choose.hideLabel(item.label)
+                  }
+                  hitSlop={Spacing.two}
+                  style={({ pressed }) => [styles.hideButton, pressed && styles.pressed]}>
+                  <ThemedText type="small" style={{ color: theme.tint }}>
+                    {out ? strings.analytics.choose.show : strings.analytics.choose.hide}
+                  </ThemedText>
+                </Pressable>
+              </View>
             );
           }}
         />
@@ -224,8 +256,21 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.three,
+  },
+  rowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
     paddingVertical: Spacing.two + Spacing.one,
+  },
+  hideButton: {
+    minWidth: 40,
+    alignItems: 'flex-end',
+  },
+  struck: {
+    textDecorationLine: 'line-through',
   },
   swatch: {
     width: 12,

@@ -122,6 +122,13 @@ export default function AnalyticsScreen() {
   const chart = chartChoice ?? settings?.analyticsChart ?? DEFAULT_CHART_SETTINGS;
   const { mode, groupBy } = chart;
   const hidden = new Set(chart.hidden[groupBy] ?? []);
+  const excluded = new Set(chart.excluded[groupBy] ?? []);
+  const setExcluded = (key: string, out: boolean) => {
+    const next = new Set(excluded);
+    if (out) next.add(key);
+    else next.delete(key);
+    updateChart({ excluded: { ...chart.excluded, [groupBy]: [...next] } });
+  };
   const updateChart = (patch: Partial<ChartSettings>) => {
     const next = { ...chart, ...patch };
     setChartChoice(next);
@@ -193,10 +200,12 @@ export default function AnalyticsScreen() {
   const money = (minor: number) => formatMoney(minor, currency);
   const palette = SeriesColors[scheme];
   const series = [...summary.months, ...summary.ahead];
+  // What is left once the groups you took off the chart are gone; they aren't in Everything else.
+  const included = withoutGroups(series, (key) => excluded.has(key));
   // Colours follow the biggest groups over the whole chart, so switching mode or hiding a group
   // doesn't repaint the others.
   const picked = chart.picked[groupBy];
-  const groups: ChartGroup[] = chartGroupKeys(series, picked, palette.series.length).map(
+  const groups: ChartGroup[] = chartGroupKeys(included, picked, palette.series.length).map(
     (key, i) => ({
       key,
       label: labels.get(key) ?? key,
@@ -209,12 +218,12 @@ export default function AnalyticsScreen() {
     color: palette.rest,
   };
   const listed = new Set(groups.map((g) => g.key));
-  const hasRest = series.some((m) =>
+  const hasRest = included.some((m) =>
     Object.keys(m.groups).some((k) => !listed.has(k) && m.groups[k] > 0),
   );
   const legend = hasRest ? [...groups, rest] : groups;
   const isHidden = (key: string) => hidden.has(listed.has(key) ? key : REST);
-  const shown = withoutGroups(series, isHidden);
+  const shown = withoutGroups(included, isHidden);
 
   const index = Math.min(selected, series.length - 1);
   const month = shown[index];
@@ -313,6 +322,8 @@ export default function AnalyticsScreen() {
               }))}
               shown={groups.map((g) => g.key)}
               automatic={picked === undefined}
+              excluded={excluded}
+              onExclude={setExcluded}
               colors={palette.series}
               restColor={palette.rest}
               money={money}
