@@ -18,6 +18,7 @@ export const strings = {
     emptyTitle: 'Subscriptions',
     emptyMessage: 'No subscriptions yet. Tap Add to track your first one.',
     perMonth: 'per month',
+    dueSoon: (week: string, month: string) => `Next 7 days: ${week} · next 30 days: ${month}`,
     activeCount: (n: number) => (n === 1 ? '1 active' : `${n} active`),
     showArchived: (n: number) => `Show archived (${n})`,
     hideArchived: 'Hide archived',
@@ -102,7 +103,7 @@ export const strings = {
   },
   paymentMethods: {
     title: 'Payment methods',
-    hint: 'Cards and accounts you pay from. A method typed on a subscription is saved here too. Bank and country will let analytics split spending by card and country.',
+    hint: 'Cards and accounts you pay from. A method typed on a subscription is saved here too. Analytics can split spending by payment method and by card country.',
     empty: 'No payment methods yet.',
     add: 'Add payment method',
     edit: 'Edit payment method',
