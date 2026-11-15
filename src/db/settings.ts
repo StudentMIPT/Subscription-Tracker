@@ -40,6 +40,9 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   totals: { groupBy: 'category', period: 'year' },
 };
 
+/** How the Subscriptions tab shows subscriptions. */
+export type SubscriptionsView = 'list' | 'calendar';
+
 export type AppSettings = {
   /** Preselected on every new subscription. */
   defaultCurrency: string;
@@ -53,6 +56,8 @@ export type AppSettings = {
   reminders: ReminderSettings;
   /** The Spent per month chart's choices on the Analytics tab. */
   analyticsChart: ChartSettings;
+  /** The Subscriptions tab's last choice of list or payment calendar. */
+  subscriptionsView: SubscriptionsView;
 };
 
 const DEFAULTS: AppSettings = {
@@ -62,6 +67,7 @@ const DEFAULTS: AppSettings = {
   totalsCurrency: null,
   reminders: DEFAULT_REMINDER_SETTINGS,
   analyticsChart: DEFAULT_CHART_SETTINGS,
+  subscriptionsView: 'list',
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
@@ -71,6 +77,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   totalsCurrency: 'totals_currency',
   reminders: 'reminders',
   analyticsChart: 'analytics_chart',
+  subscriptionsView: 'subscriptions_view',
 };
 
 /**
@@ -109,6 +116,7 @@ export async function getAppSettings(
       ...read('analyticsChart'),
       totals: { ...DEFAULT_CHART_SETTINGS.totals, ...read('analyticsChart').totals },
     },
+    subscriptionsView: read('subscriptionsView') === 'calendar' ? 'calendar' : 'list',
   };
 }
 

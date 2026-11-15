@@ -1,15 +1,25 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
 import { ListFilterBar } from '@/components/list-filter-bar';
+import { PaymentCalendar } from '@/components/payment-calendar';
 import { SubscriptionRow } from '@/components/subscription-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
-import { useRates, useSubscriptions, useTotalsCurrency } from '@/hooks/use-subscriptions';
+import { setAppSetting, type SubscriptionsView } from '@/db/settings';
+import {
+  useAppSettings,
+  useLedgerInputs,
+  useRates,
+  useSubscriptions,
+  useTotalsCurrency,
+} from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { strings } from '@/i18n/en';
@@ -31,8 +41,20 @@ import {
   type Subscription,
 } from '@/lib/subscription';
 
+const VIEWS: SubscriptionsView[] = ['list', 'calendar'];
+
 export default function SubscriptionsScreen() {
+  const db = useSQLiteContext();
   const theme = useTheme();
+  const settings = useAppSettings();
+  const ledgerInputs = useLedgerInputs();
+  // Kept here too so a tap answers at once; the choice is also saved for next time.
+  const [viewChoice, setViewChoice] = useState<SubscriptionsView | null>(null);
+  const view = viewChoice ?? settings?.subscriptionsView ?? 'list';
+  const setView = (value: SubscriptionsView) => {
+    setViewChoice(value);
+    setAppSetting(db, 'subscriptionsView', value);
+  };
   const subscriptions = useSubscriptions();
   const rates = useRates();
   const totalsCurrency = useTotalsCurrency();
@@ -100,6 +122,92 @@ export default function SubscriptionsScreen() {
   const money = (minor: number) => formatMoney(minor, totalsCurrency);
   const converted = inCurrency(current, rates, totalsCurrency);
 
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <ThemedText type="subtitle">{strings.list.title}</ThemedText>
+        {addButton}
+      </View>
+      <View style={styles.total}>
+        <ThemedText type="subtitle">{money(monthlyTotalMinor(converted))}</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {strings.list.perMonth} · {strings.list.activeCount(activeCount)}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {strings.list.dueSoon(
+            money(dueWithinMinor(converted, today, 7)),
+            money(dueWithinMinor(converted, today, 30)),
+          )}
+        </ThemedText>
+      </View>
+      <ChoiceChips
+        options={VIEWS}
+        value={view}
+        onChange={setView}
+        label={(option) => strings.list.views[option]}
+      />
+      {showFilters && (
+        <ListFilterBar
+          filter={filter}
+          onChange={setFilter}
+          statuses={options.statuses}
+          categories={options.categories}
+        />
+      )}
+      {filtering && (
+        <View style={styles.showingRow}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+            {strings.list.showing(
+              shown.length,
+              current.length + archived.length,
+              money(monthlyTotalMinor(inCurrency(shownCurrent, rates, totalsCurrency))),
+            )}
+          </ThemedText>
+          <Pressable
+            onPress={() => setFilter(NO_FILTER)}
+            accessibilityRole="button"
+            hitSlop={Spacing.two}>
+            <ThemedText type="small" style={{ color: theme.tint }}>
+              {strings.list.clearFilters}
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+
+  if (view === 'calendar') {
+    // The calendar follows the same filter as the list; archived ones keep their past payments.
+    const ids = new Set(
+      [...shownCurrent, ...(filtering ? shownArchived : archived)].map((s) => s.id),
+    );
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView edges={['top']} style={styles.safeArea}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={styles.list}>
+            {header}
+            {ledgerInputs === null ? (
+              <ActivityIndicator />
+            ) : (
+              <PaymentCalendar
+                inputs={ledgerInputs.filter((input) => ids.has(input.subscription.id))}
+                rates={rates}
+                currency={totalsCurrency}
+                today={today}
+                onOpen={(id) =>
+                  router.push({ pathname: '/subscription/[id]', params: { id: String(id) } })
+                }
+              />
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
@@ -119,53 +227,7 @@ export default function SubscriptionsScreen() {
               <SubscriptionRow subscription={item} today={today} onPress={() => openEdit(item)} />
             </>
           )}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <View style={styles.titleRow}>
-                <ThemedText type="subtitle">{strings.list.title}</ThemedText>
-                {addButton}
-              </View>
-              <View style={styles.total}>
-                <ThemedText type="subtitle">{money(monthlyTotalMinor(converted))}</ThemedText>
-                <ThemedText themeColor="textSecondary">
-                  {strings.list.perMonth} · {strings.list.activeCount(activeCount)}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {strings.list.dueSoon(
-                    money(dueWithinMinor(converted, today, 7)),
-                    money(dueWithinMinor(converted, today, 30)),
-                  )}
-                </ThemedText>
-              </View>
-              {showFilters && (
-                <ListFilterBar
-                  filter={filter}
-                  onChange={setFilter}
-                  statuses={options.statuses}
-                  categories={options.categories}
-                />
-              )}
-              {filtering && (
-                <View style={styles.showingRow}>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
-                    {strings.list.showing(
-                      shown.length,
-                      current.length + archived.length,
-                      money(monthlyTotalMinor(inCurrency(shownCurrent, rates, totalsCurrency))),
-                    )}
-                  </ThemedText>
-                  <Pressable
-                    onPress={() => setFilter(NO_FILTER)}
-                    accessibilityRole="button"
-                    hitSlop={Spacing.two}>
-                    <ThemedText type="small" style={{ color: theme.tint }}>
-                      {strings.list.clearFilters}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-          }
+          ListHeaderComponent={header}
           ListEmptyComponent={
             <ThemedText themeColor="textSecondary" style={styles.noMatches}>
               {strings.list.noMatches}
