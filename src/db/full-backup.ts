@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DATABASE_VERSION } from '@/db/migrations';
-import { notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
 import {
   BACKUP_APP,
   BACKUP_TABLES,

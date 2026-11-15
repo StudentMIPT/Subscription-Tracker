@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { notifyChanged } from '@/db/subscriptions';
+import { notifyChanged } from '@/db/changes';
 
 export type CategoryNode = { name: string; subcategories: string[] };
 
@@ -42,7 +42,7 @@ export async function addCategory(
     parentId,
     parentId,
   );
-  notifyChanged();
+  notifyChanged('categories');
   return result.changes > 0;
 }
 
@@ -81,7 +81,7 @@ export async function renameCategory(
       await db.runAsync('UPDATE subscriptions SET category = ? WHERE category = ?', name, from);
     }
   });
-  notifyChanged();
+  notifyChanged('categories', 'subscriptions');
   return true;
 }
 
@@ -137,7 +137,7 @@ export async function deleteCategory(
       );
     }
   });
-  notifyChanged();
+  notifyChanged('categories', 'subscriptions');
 }
 
 /** Moves a category or subcategory one place up (-1) or down (+1) among its siblings. */
@@ -162,5 +162,5 @@ export async function moveCategory(
       await db.runAsync('UPDATE categories SET sort_order = ? WHERE id = ?', order, sibling.id);
     }
   });
-  notifyChanged();
+  notifyChanged('categories');
 }

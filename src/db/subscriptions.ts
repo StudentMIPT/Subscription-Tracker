@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { notifyChanged } from '@/db/changes';
 import type { ImportedSubscription } from '@/lib/backup';
 import {
   editEvent,
@@ -91,20 +92,6 @@ function toParams(input: SubscriptionInput) {
   ];
 }
 
-// Screens re-read their data whenever any write happens, wherever it came from.
-const listeners = new Set<() => void>();
-
-export function onSubscriptionsChanged(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function notifyChanged() {
-  listeners.forEach((listener) => listener());
-}
-
 export async function listSubscriptions(db: SQLiteDatabase): Promise<Subscription[]> {
   const rows = await db.getAllAsync<SubscriptionRow>(`SELECT ${COLUMNS} FROM subscriptions`);
   return rows.map(fromRow);
@@ -133,7 +120,7 @@ export async function createSubscription(
     toParams(input),
   );
   await addEvent(db, result.lastInsertRowId, { kind: 'created' });
-  notifyChanged();
+  notifyChanged('subscriptions');
   return result.lastInsertRowId;
 }
 
@@ -155,7 +142,7 @@ export async function updateSubscription(
     const event = editEvent(before, input, new Date());
     if (event) await addEvent(db, id, event);
   }
-  notifyChanged();
+  notifyChanged('subscriptions');
 }
 
 /**
@@ -212,7 +199,7 @@ export async function changePlan(
       },
     });
   });
-  notifyChanged();
+  notifyChanged('subscriptions');
 }
 
 type PastPlanRow = {
@@ -303,16 +290,19 @@ export async function setSubscriptionArchived(
     id,
   );
   await addEvent(db, id, { kind: archived ? 'archived' : 'unarchived' });
-  notifyChanged();
+  notifyChanged('subscriptions');
 }
 
 export async function deleteSubscription(db: SQLiteDatabase, id: number): Promise<void> {
-  // Foreign keys are off by default in SQLite, so remove the history explicitly.
-  await db.runAsync('DELETE FROM past_plans WHERE subscription_id = ?', id);
-  await db.runAsync('DELETE FROM subscription_events WHERE subscription_id = ?', id);
-  await db.runAsync('DELETE FROM payments WHERE subscription_id = ?', id);
-  await db.runAsync('DELETE FROM subscriptions WHERE id = ?', id);
-  notifyChanged();
+  // Foreign keys are off by default in SQLite, so remove the history explicitly. One transaction,
+  // so a failure can't leave history behind without its subscription.
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM past_plans WHERE subscription_id = ?', id);
+    await db.runAsync('DELETE FROM subscription_events WHERE subscription_id = ?', id);
+    await db.runAsync('DELETE FROM payments WHERE subscription_id = ?', id);
+    await db.runAsync('DELETE FROM subscriptions WHERE id = ?', id);
+  });
+  notifyChanged('subscriptions', 'payments');
 }
 
 /** Adds every imported subscription in one transaction, plus any category the app doesn't have. */
@@ -345,7 +335,7 @@ export async function importSubscriptions(
       );
     }
   });
-  notifyChanged();
+  notifyChanged('subscriptions', 'categories');
 }
 
 /** Only the rates the user entered; combine with the defaults via `withDefaultRates`. */
@@ -372,5 +362,5 @@ export async function setCustomRate(
       perUsd,
     );
   }
-  notifyChanged();
+  notifyChanged('rates');
 }

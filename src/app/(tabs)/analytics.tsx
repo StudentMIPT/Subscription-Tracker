@@ -30,6 +30,7 @@ import {
   useTotalsCurrency,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
+import { useToday } from '@/hooks/use-today';
 import { strings } from '@/i18n/en';
 import {
   chargeGroup,
@@ -251,7 +252,7 @@ export default function AnalyticsScreen() {
     updateChart({ hidden: { ...chart.hidden, [groupBy]: [...next] } });
   };
 
-  const today = new Date();
+  const today = useToday();
   const todayKey = toDateString(today);
 
   // Every charge up to the end of the planned months, so the current month includes charges still
