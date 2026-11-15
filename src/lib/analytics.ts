@@ -11,12 +11,16 @@ import { addInterval, daysBetween, parseDateString } from '@/lib/subscription';
  */
 export type AmountMode = 'paid' | 'spread';
 
-export type MonthSpending = {
+/** An amount split into groups (such as categories), in the target currency. */
+export type Stacked = {
+  totalMinor: number;
+  /** Amount per group. */
+  groups: Record<string, number>;
+};
+
+export type MonthSpending = Stacked & {
   /** The 1st of the month. */
   month: Date;
-  totalMinor: number;
-  /** Amount per group (such as a category), in the target currency. */
-  groups: Record<string, number>;
 };
 
 /** What the colours of Spent per month, or the rows of Total spent, stand for. */
@@ -201,7 +205,7 @@ export function spendingByMonth(
  * The `limit` groups with the largest total over `months`, biggest first. Everything else is meant
  * to be shown together as one "everything else" group.
  */
-export function topGroups(months: MonthSpending[], limit: number): string[] {
+export function topGroups(months: Stacked[], limit: number): string[] {
   return groupTotals(months)
     .slice(0, limit)
     .map((group) => group.key);
@@ -211,10 +215,10 @@ export function topGroups(months: MonthSpending[], limit: number): string[] {
  * The same months with the groups `hide` says yes to taken out of both the groups and the totals,
  * for a chart where you switched some groups off.
  */
-export function withoutGroups(
-  months: MonthSpending[],
+export function withoutGroups<T extends Stacked>(
+  months: T[],
   hide: (group: string) => boolean,
-): MonthSpending[] {
+): T[] {
   return months.map((month) => {
     const groups: Record<string, number> = {};
     let totalMinor = 0;
@@ -223,12 +227,12 @@ export function withoutGroups(
       groups[group] = amount;
       totalMinor += amount;
     }
-    return { month: month.month, totalMinor, groups };
+    return { ...month, totalMinor, groups };
   });
 }
 
 /** Every group's total over `months`, biggest first; ties by key. */
-export function groupTotals(months: MonthSpending[]): { key: string; totalMinor: number }[] {
+export function groupTotals(months: Stacked[]): { key: string; totalMinor: number }[] {
   const totals = new Map<string, number>();
   for (const month of months) {
     for (const [group, amount] of Object.entries(month.groups)) {
@@ -316,7 +320,7 @@ export const AUTO_GROUPS = 5;
  * in `months` (at most `max`), or, when you picked none, the `AUTO_GROUPS` biggest.
  */
 export function chartGroupKeys(
-  months: MonthSpending[],
+  months: Stacked[],
   picked: string[] | undefined,
   max: number,
 ): string[] {
