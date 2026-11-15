@@ -1,9 +1,11 @@
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
+import { ChartGroupsSheet } from '@/components/chart-groups-sheet';
 import { ChartLegend, SpendingChart, type ChartGroup } from '@/components/spending-chart';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -14,9 +16,11 @@ import {
   Spacing,
   TopTabInset,
 } from '@/constants/theme';
+import { DEFAULT_CHART_SETTINGS, setAppSetting, type ChartSettings } from '@/db/settings';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePastRateSync } from '@/hooks/use-past-rate-sync';
 import {
+  useAppSettings,
   useLedgerInputs,
   useRateHistory,
   useRates,
@@ -25,12 +29,15 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import {
+  chargeGroup,
+  GROUP_BY_OPTIONS,
   mostExpensive,
   spendingSummary,
-  topGroups,
-  totalsByCategory,
-  upcomingByMonth,
+  chartGroupKeys,
+  groupTotals,
+  withoutGroups,
   type AmountMode,
+  type GroupBy,
 } from '@/lib/analytics';
 import { inCurrency } from '@/lib/currency';
 import { buildLedger } from '@/lib/ledger';
@@ -95,23 +102,64 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 
 const REST = '__rest__';
 const MODES: AmountMode[] = ['paid', 'spread'];
+/** Planned months shown after the current one in Spent per month. */
+const AHEAD_MONTHS = 6;
+/** The current month's bar: the last of the 12 months up to now. */
+const THIS_MONTH = 11;
 
 export default function AnalyticsScreen() {
+  const db = useSQLiteContext();
   const inputs = useLedgerInputs();
   const rates = useRates();
   const history = useRateHistory();
   const currency = useTotalsCurrency();
+  const settings = useAppSettings();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const [mode, setMode] = useState<AmountMode>('paid');
-  const [selected, setSelected] = useState(11);
+  // Kept here too so a tap answers at once; every change is also saved for next time.
+  const [chartChoice, setChartChoice] = useState<ChartSettings | null>(null);
+  const [selected, setSelected] = useState(THIS_MONTH);
+  const [choosing, setChoosing] = useState(false);
+  const chart = chartChoice ?? settings?.analyticsChart ?? DEFAULT_CHART_SETTINGS;
+  const { mode, groupBy } = chart;
+  const hidden = new Set(chart.hidden[groupBy] ?? []);
+  const excluded = new Set(chart.excluded[groupBy] ?? []);
+  const setExcluded = (key: string, out: boolean) => {
+    const next = new Set(excluded);
+    if (out) next.add(key);
+    else next.delete(key);
+    updateChart({ excluded: { ...chart.excluded, [groupBy]: [...next] } });
+  };
+  const updateChart = (patch: Partial<ChartSettings>) => {
+    const next = { ...chart, ...patch };
+    setChartChoice(next);
+    setAppSetting(db, 'analyticsChart', next);
+  };
+  const setMode = (value: AmountMode) => updateChart({ mode: value });
+  const setGroupBy = (value: GroupBy) => updateChart({ groupBy: value });
+  const setPicked = (keys: string[] | undefined) => {
+    const picked = { ...chart.picked };
+    if (keys === undefined) delete picked[groupBy];
+    else picked[groupBy] = keys;
+    updateChart({ picked });
+  };
+  const toggleGroup = (key: string) => {
+    const next = new Set(hidden);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    updateChart({ hidden: { ...chart.hidden, [groupBy]: [...next] } });
+  };
 
   const today = new Date();
   const todayKey = toDateString(today);
 
-  // Every charge up to the end of this month, so the current month includes charges still ahead.
-  // The React Compiler memoizes these, so they rerun only when their inputs change.
+  // Every charge up to the end of the planned months, so the current month includes charges still
+  // ahead. The React Compiler memoizes these, so they rerun only when their inputs change.
   const charges = inputs
-    ? buildLedger(inputs, today, new Date(today.getFullYear(), today.getMonth() + 1, 1))
+    ? buildLedger(
+        inputs,
+        today,
+        new Date(today.getFullYear(), today.getMonth() + 1 + AHEAD_MONTHS, 1),
+      )
     : [];
   const missing = missingRateDates(
     charges.map((c) => c.date),
@@ -120,12 +168,18 @@ export default function AnalyticsScreen() {
   );
   const loadingRates = usePastRateSync(missing);
   const convert = makeConverter(history, rates, currency, todayKey);
+  const labels = new Map<string, string>();
   const summary = spendingSummary(
     charges,
     convert,
     today,
     mode,
-    (c) => c.category || strings.analytics.noCategory,
+    (c) => {
+      const group = chargeGroup(c, groupBy, strings.analytics.noCategory);
+      labels.set(group.key, group.label);
+      return group.key;
+    },
+    AHEAD_MONTHS,
   );
 
   if (inputs === null) {
@@ -145,28 +199,40 @@ export default function AnalyticsScreen() {
 
   const money = (minor: number) => formatMoney(minor, currency);
   const palette = SeriesColors[scheme];
-  // Colours follow the biggest categories of the whole year, so switching mode doesn't repaint.
-  const groups: ChartGroup[] = topGroups(summary.months, palette.series.length).map((key, i) => ({
-    key,
-    label: key,
-    color: palette.series[i],
-  }));
+  const series = [...summary.months, ...summary.ahead];
+  // What is left once the groups you took off the chart are gone; they aren't in Everything else.
+  const included = withoutGroups(series, (key) => excluded.has(key));
+  // Colours follow the biggest groups over the whole chart, so switching mode or hiding a group
+  // doesn't repaint the others.
+  const picked = chart.picked[groupBy];
+  const groups: ChartGroup[] = chartGroupKeys(included, picked, palette.series.length).map(
+    (key, i) => ({
+      key,
+      label: labels.get(key) ?? key,
+      color: palette.series[i],
+    }),
+  );
   const rest: ChartGroup = {
     key: REST,
     label: strings.analytics.everythingElse,
     color: palette.rest,
   };
   const listed = new Set(groups.map((g) => g.key));
-  const hasRest = summary.months.some((m) =>
+  const hasRest = included.some((m) =>
     Object.keys(m.groups).some((k) => !listed.has(k) && m.groups[k] > 0),
   );
   const legend = hasRest ? [...groups, rest] : groups;
+  const isHidden = (key: string) => hidden.has(listed.has(key) ? key : REST);
+  const shown = withoutGroups(included, isHidden);
 
-  const month = summary.months[selected] ?? summary.months[summary.months.length - 1];
-  const monthLabel = month.month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const index = Math.min(selected, series.length - 1);
+  const month = shown[index];
+  const isAhead = index > THIS_MONTH;
+  const monthName = month.month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const monthParts = Object.entries(month.groups)
     .filter(([, amount]) => amount > 0)
     .sort((a, b) => b[1] - a[1]);
+  const hiddenInMonth = series[index].totalMinor - month.totalMinor;
   const colorOf = (key: string) => groups.find((g) => g.key === key)?.color ?? palette.rest;
 
   const change =
@@ -176,9 +242,6 @@ export default function AnalyticsScreen() {
           ((summary.last12Minor - summary.previous12Minor) / summary.previous12Minor) * 100,
         );
 
-  const categories = totalsByCategory(subscriptions);
-  const months = upcomingByMonth(subscriptions, today);
-  const maxMonth = Math.max(...months.map((m) => m.totalMinor), 1);
   const top = mostExpensive(subscriptions);
   const topMax = top.length > 0 ? monthlyCostMinor(top[0]) : 1;
 
@@ -224,28 +287,74 @@ export default function AnalyticsScreen() {
           </View>
 
           <Section title={strings.analytics.perMonthChart}>
+            <View style={styles.total}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {strings.analytics.groupByLabel}
+              </ThemedText>
+              <ChoiceChips
+                options={GROUP_BY_OPTIONS}
+                value={groupBy}
+                onChange={setGroupBy}
+                label={(g) => strings.analytics.groupBy[g]}
+              />
+            </View>
             <SpendingChart
-              months={summary.months}
+              months={shown}
+              firstAhead={THIS_MONTH + 1}
               groups={groups}
               rest={rest}
-              selected={selected}
+              selected={index}
               onSelect={setSelected}
             />
-            <ChartLegend groups={legend} />
+            <ChartLegend
+              groups={legend}
+              hidden={hidden}
+              onToggle={toggleGroup}
+              chooseLabel={strings.analytics.choose.button[groupBy]}
+              onChoose={() => setChoosing(true)}
+            />
+            <ChartGroupsSheet
+              visible={choosing}
+              title={strings.analytics.choose.title[groupBy]}
+              groups={groupTotals(series).map((g) => ({
+                ...g,
+                label: labels.get(g.key) ?? g.key,
+              }))}
+              shown={groups.map((g) => g.key)}
+              automatic={picked === undefined}
+              excluded={excluded}
+              onExclude={setExcluded}
+              colors={palette.series}
+              restColor={palette.rest}
+              money={money}
+              onChange={setPicked}
+              onClose={() => setChoosing(false)}
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              {strings.analytics.legendHint}
+            </ThemedText>
             <View style={styles.monthDetails}>
               <ThemedText type="smallBold">
-                {strings.analytics.monthTotal(monthLabel, money(month.totalMinor))}
+                {strings.analytics.monthTotal(
+                  isAhead ? strings.analytics.planned(monthName) : monthName,
+                  money(month.totalMinor),
+                )}
               </ThemedText>
+              {hiddenInMonth > 0 && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {strings.analytics.hiddenAmount(money(hiddenInMonth))}
+                </ThemedText>
+              )}
               {monthParts.length === 0 && (
                 <ThemedText type="small" themeColor="textSecondary">
-                  {strings.analytics.nothingThisMonth}
+                  {isAhead ? strings.analytics.nothingPlanned : strings.analytics.nothingThisMonth}
                 </ThemedText>
               )}
               {monthParts.map(([key, amount]) => (
                 <View key={key} style={styles.partRow}>
                   <View style={[styles.swatch, { backgroundColor: colorOf(key) }]} />
                   <ThemedText type="small" style={styles.flex} numberOfLines={1}>
-                    {key}
+                    {labels.get(key) ?? key}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     {money(amount)}
@@ -256,28 +365,6 @@ export default function AnalyticsScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               {loadingRates ? strings.analytics.loadingRates : strings.analytics.perMonthChartHint}
             </ThemedText>
-          </Section>
-
-          <Section title={strings.analytics.byCategory}>
-            {categories.map((c) => (
-              <Bar
-                key={c.category}
-                label={c.category}
-                value={money(c.monthlyMinor)}
-                fraction={monthly > 0 ? c.monthlyMinor / monthly : 0}
-              />
-            ))}
-          </Section>
-
-          <Section title={strings.analytics.nextMonths}>
-            {months.map((m) => (
-              <Bar
-                key={m.month.toISOString()}
-                label={m.month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                value={money(m.totalMinor)}
-                fraction={m.totalMinor / maxMonth}
-              />
-            ))}
           </Section>
 
           <Section title={strings.analytics.mostExpensive}>

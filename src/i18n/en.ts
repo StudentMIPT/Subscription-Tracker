@@ -2,6 +2,7 @@
  * All user-facing strings live here so a translation can be added later by
  * providing another object with the same shape.
  */
+import type { GroupBy } from '@/lib/analytics';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -21,6 +22,11 @@ export const strings = {
     showArchived: (n: number) => `Show archived (${n})`,
     hideArchived: 'Hide archived',
     archived: 'Archived',
+    searchPlaceholder: 'Search name, plan, category, card…',
+    showing: (shown: number, total: number, amount: string) =>
+      `Showing ${shown} of ${total} · ${amount} per month`,
+    clearFilters: 'Clear',
+    noMatches: 'Nothing matches. Try another word or clear the filters.',
   },
   row: {
     today: 'Today',
@@ -221,14 +227,50 @@ export const strings = {
     noComparison: 'not enough history',
     change: (percent: number) => `${percent > 0 ? '+' : ''}${percent}%`,
     perMonthChart: 'Spent per month',
-    perMonthChartHint: 'Tap a month to see what it was spent on.',
+    perMonthChartHint:
+      'Tap a month to see what it was spent on. Faded months ahead are planned charges from your billing schedule.',
+    groupByLabel: 'Colours show',
+    groupBy: {
+      category: 'Category',
+      subcategory: 'Subcategory',
+      subscription: 'Subscription',
+    } satisfies Record<GroupBy, string>,
+    legendHint: 'Tap a name to leave it out of the chart; tap again to bring it back.',
+    choose: {
+      button: {
+        category: 'Choose categories…',
+        subcategory: 'Choose subcategories…',
+        subscription: 'Choose subscriptions…',
+      } satisfies Record<GroupBy, string>,
+      title: {
+        category: 'Categories on the chart',
+        subcategory: 'Subcategories on the chart',
+        subscription: 'Subscriptions on the chart',
+      } satisfies Record<GroupBy, string>,
+      hint: (max: number) =>
+        `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Hide takes one off the chart completely. Amounts are totals over the months on the chart.`,
+      automatic: 'Use the 5 biggest',
+      automaticOn: 'Showing the 5 biggest',
+      full: (max: number) =>
+        `${max} picked, the most there are colours for. Untick one to pick another.`,
+      search: 'Search',
+      inColour: 'In their own colour',
+      inRest: 'In Everything else',
+      offChart: 'Not on the chart',
+      hide: 'Hide',
+      show: 'Show',
+      hideLabel: (name: string) => `Take ${name} off the chart`,
+      showLabel: (name: string) => `Put ${name} back on the chart`,
+      done: 'Done',
+    },
+    planned: (month: string) => `${month} (planned)`,
+    hiddenAmount: (amount: string) => `Not counting ${amount} you left out of the chart.`,
+    nothingPlanned: 'Nothing is planned for this month.',
     everythingElse: 'Everything else',
     noCategory: 'No category',
     monthTotal: (month: string, amount: string) => `${month}: ${amount}`,
     nothingThisMonth: 'Nothing was charged this month.',
     loadingRates: 'Downloading past exchange rates…',
-    byCategory: 'Monthly cost by category',
-    nextMonths: 'Charges in the next 6 months',
     mostExpensive: 'Most expensive',
     monthlyEquivalent: (amount: string) => `${amount}/mo`,
   },

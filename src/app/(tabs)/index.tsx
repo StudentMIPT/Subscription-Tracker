@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/empty-state';
+import { ListFilterBar } from '@/components/list-filter-bar';
 import { SubscriptionRow } from '@/components/subscription-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -12,6 +13,14 @@ import { useRates, useSubscriptions, useTotalsCurrency } from '@/hooks/use-subsc
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { inCurrency } from '@/lib/currency';
+import {
+  FILTERS_FROM,
+  filterOptions,
+  filterSubscriptions,
+  isFiltering,
+  NO_FILTER,
+  type ListFilter,
+} from '@/lib/list-filter';
 import {
   formatMoney,
   monthlyTotalMinor,
@@ -26,6 +35,7 @@ export default function SubscriptionsScreen() {
   const rates = useRates();
   const totalsCurrency = useTotalsCurrency();
   const [showArchived, setShowArchived] = useState(false);
+  const [filter, setFilter] = useState<ListFilter>(NO_FILTER);
   const today = new Date();
 
   const openNew = () => router.push('/subscription/new');
@@ -73,16 +83,32 @@ export default function SubscriptionsScreen() {
   );
   const activeCount = current.filter((s) => statusOn(s, today) === 'active').length;
 
+  // Shown once the list is long, and kept while a filter is on so it can be cleared.
+  const filtering = isFiltering(filter);
+  const showFilters = current.length >= FILTERS_FROM || filtering;
+  const options = filterOptions(current, today);
+  const shownCurrent = filtering ? filterSubscriptions(current, filter, today) : current;
+  // While filtering, archived matches are listed too, so an old subscription can be found.
+  const shownArchived = filtering
+    ? filterSubscriptions(archived, filter, today)
+    : showArchived
+      ? archived
+      : [];
+  const shown = [...shownCurrent, ...shownArchived];
+  const money = (minor: number) => formatMoney(minor, totalsCurrency);
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <FlatList
-          data={showArchived ? [...current, ...archived] : current}
+          data={shown}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           renderItem={({ item, index }) => (
             <>
-              {item.archived && index === current.length && (
+              {item.archived && index === shownCurrent.length && (
                 <ThemedText type="smallBold" themeColor="textSecondary" style={styles.section}>
                   {strings.list.archived}
                 </ThemedText>
@@ -98,19 +124,48 @@ export default function SubscriptionsScreen() {
               </View>
               <View style={styles.total}>
                 <ThemedText type="subtitle">
-                  {formatMoney(
-                    monthlyTotalMinor(inCurrency(current, rates, totalsCurrency)),
-                    totalsCurrency,
-                  )}
+                  {money(monthlyTotalMinor(inCurrency(current, rates, totalsCurrency)))}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary">
                   {strings.list.perMonth} · {strings.list.activeCount(activeCount)}
                 </ThemedText>
               </View>
+              {showFilters && (
+                <ListFilterBar
+                  filter={filter}
+                  onChange={setFilter}
+                  statuses={options.statuses}
+                  categories={options.categories}
+                />
+              )}
+              {filtering && (
+                <View style={styles.showingRow}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+                    {strings.list.showing(
+                      shown.length,
+                      current.length + archived.length,
+                      money(monthlyTotalMinor(inCurrency(shownCurrent, rates, totalsCurrency))),
+                    )}
+                  </ThemedText>
+                  <Pressable
+                    onPress={() => setFilter(NO_FILTER)}
+                    accessibilityRole="button"
+                    hitSlop={Spacing.two}>
+                    <ThemedText type="small" style={{ color: theme.tint }}>
+                      {strings.list.clearFilters}
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              )}
             </View>
           }
+          ListEmptyComponent={
+            <ThemedText themeColor="textSecondary" style={styles.noMatches}>
+              {strings.list.noMatches}
+            </ThemedText>
+          }
           ListFooterComponent={
-            archived.length > 0 ? (
+            archived.length > 0 && !filtering ? (
               <Pressable
                 onPress={() => setShowArchived((value) => !value)}
                 accessibilityRole="button"
@@ -174,6 +229,18 @@ const styles = StyleSheet.create({
   section: {
     marginTop: Spacing.three,
     marginBottom: Spacing.two,
+  },
+  showingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  flex: {
+    flex: 1,
+  },
+  noMatches: {
+    textAlign: 'center',
+    paddingVertical: Spacing.four,
   },
   archivedToggle: {
     alignSelf: 'center',

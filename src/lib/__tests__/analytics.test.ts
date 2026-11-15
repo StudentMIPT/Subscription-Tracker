@@ -1,10 +1,12 @@
 import {
+  chargeGroup,
+  chartGroupKeys,
+  groupTotals,
   mostExpensive,
   spendingByMonth,
   spendingSummary,
   topGroups,
-  totalsByCategory,
-  upcomingByMonth,
+  withoutGroups,
 } from '@/lib/analytics';
 import type { Charge } from '@/lib/ledger';
 import type { Converter } from '@/lib/rate-history';
@@ -54,39 +56,9 @@ const subs = [
   sub({ id: 5, name: 'Old', amountMinor: 99999, archived: true }),
 ];
 
-describe('totalsByCategory', () => {
-  it('sums monthly cost of active subscriptions per category, biggest first', () => {
-    expect(totalsByCategory(subs)).toEqual([
-      { category: 'Video', monthlyMinor: 2500 },
-      { category: 'Cloud', monthlyMinor: 1000 },
-    ]);
-  });
-});
-
 describe('mostExpensive', () => {
   it('ranks active subscriptions by monthly cost, ties by name', () => {
     expect(mostExpensive(subs).map((s) => s.name)).toEqual(['Netflix', 'iCloud', 'YouTube']);
-  });
-});
-
-describe('upcomingByMonth', () => {
-  it('puts each real charge in its month, yearly plans in full', () => {
-    const months = upcomingByMonth(subs, today);
-    expect(months.map((m) => m.month)).toEqual([
-      new Date(2026, 9, 1),
-      new Date(2026, 10, 1),
-      new Date(2026, 11, 1),
-      new Date(2027, 0, 1),
-      new Date(2027, 1, 1),
-      new Date(2027, 2, 1),
-    ]);
-    expect(months.map((m) => m.totalMinor)).toEqual([2500, 2500, 2500, 14500, 2500, 2500]);
-  });
-
-  it('counts every charge of a weekly plan', () => {
-    const weekly = sub({ amountMinor: 100, billingUnit: 'week', nextChargeDate: '2026-10-16' });
-    // Oct 16, 23, 30
-    expect(upcomingByMonth([weekly], today, 1)[0].totalMinor).toBe(300);
   });
 });
 
@@ -170,5 +142,68 @@ describe('spending over time', () => {
     );
     expect(summary.averageMinor).toBe(1000);
     expect(summary.previous12Minor).toBeNull();
+  });
+
+  it('adds the planned months after the current one without counting them in the totals', () => {
+    const summary = spendingSummary(
+      [
+        charge({ date: '2026-10-01', amountMinor: 1000 }),
+        charge({ date: '2026-11-01', amountMinor: 1000 }),
+        charge({ date: '2027-01-01', amountMinor: 3000 }),
+      ],
+      same,
+      today,
+      'paid',
+      undefined,
+      6,
+    );
+    expect(summary.months).toHaveLength(12);
+    expect(summary.ahead.map((m) => m.month.getMonth())).toEqual([10, 11, 0, 1, 2, 3]);
+    expect(summary.ahead.map((m) => m.totalMinor)).toEqual([1000, 0, 3000, 0, 0, 0]);
+    expect(summary.last12Minor).toBe(1000);
+  });
+
+  it('groups by category, subcategory or subscription', () => {
+    const c = charge({ subscriptionId: 7, name: 'Spotify', category: '', subcategory: 'Music' });
+    expect(chargeGroup(c, 'category', 'No category')).toEqual({
+      key: 'No category',
+      label: 'No category',
+    });
+    expect(chargeGroup(c, 'subcategory', 'No category')).toEqual({
+      key: 'No category › Music',
+      label: 'Music',
+    });
+    expect(chargeGroup(charge({ category: 'Video' }), 'subcategory', 'x')).toEqual({
+      key: 'Video',
+      label: 'Video',
+    });
+    expect(chargeGroup(c, 'subscription', 'No category')).toEqual({ key: '#7', label: 'Spotify' });
+  });
+
+  it('takes hidden groups out of the groups and the totals', () => {
+    const months = withoutGroups(
+      [{ month: new Date(2026, 9, 1), totalMinor: 1500, groups: { Video: 500, Music: 1000 } }],
+      (group) => group === 'Music',
+    );
+    expect(months[0]).toEqual({
+      month: new Date(2026, 9, 1),
+      totalMinor: 500,
+      groups: { Video: 500 },
+    });
+  });
+
+  it('colours the 5 biggest groups, or the ones you picked', () => {
+    const months = [
+      {
+        month: new Date(2026, 9, 1),
+        totalMinor: 0,
+        groups: { A: 600, B: 500, C: 400, D: 300, E: 200, F: 100, G: 0 },
+      },
+    ];
+    expect(groupTotals(months).map((g) => g.key)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+    expect(chartGroupKeys(months, undefined, 8)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // Picked order is kept; groups with nothing spent and anything past the limit are left out.
+    expect(chartGroupKeys(months, ['F', 'G', 'Gone', 'A', 'B'], 2)).toEqual(['F', 'A']);
+    expect(chartGroupKeys(months, [], 8)).toEqual([]);
   });
 });
