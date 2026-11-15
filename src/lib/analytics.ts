@@ -70,6 +70,68 @@ export function chargeGroup(
   }
 }
 
+/** Charges to count on the Analytics screen: per kind, the group keys to keep. Empty keeps all. */
+export type ChargeFilter = Partial<Record<GroupBy, string[]>>;
+
+/** Kinds in the order the filter lists them. */
+export const FILTER_KINDS: readonly GroupBy[] = [
+  'category',
+  'subcategory',
+  'subscription',
+  'paymentMethod',
+  'country',
+  'currency',
+];
+
+/** Whether any value is picked. */
+export function isFilterOn(filter: ChargeFilter): boolean {
+  return filterCount(filter) > 0;
+}
+
+/** How many values are picked across all kinds. */
+export function filterCount(filter: ChargeFilter): number {
+  return FILTER_KINDS.reduce((sum, kind) => sum + (filter[kind]?.length ?? 0), 0);
+}
+
+/**
+ * Whether a charge passes: for every kind with picked values, the charge's group must be one of
+ * them (Entertainment or Music, and paid with Revolut).
+ */
+export function matchesFilter(
+  charge: Charge,
+  filter: ChargeFilter,
+  fallbacks: GroupFallbacks,
+  countryOf?: (paymentMethod: string) => string,
+): boolean {
+  return FILTER_KINDS.every((kind) => {
+    const keys = filter[kind];
+    if (!keys || keys.length === 0) return true;
+    return keys.includes(chargeGroup(charge, kind, fallbacks, countryOf).key);
+  });
+}
+
+/** Every value each kind takes in `charges`, sorted by label, for the filter's choices. */
+export function filterChoices(
+  charges: Charge[],
+  fallbacks: GroupFallbacks,
+  countryOf?: (paymentMethod: string) => string,
+): Record<GroupBy, { key: string; label: string }[]> {
+  const result = {} as Record<GroupBy, { key: string; label: string }[]>;
+  for (const kind of FILTER_KINDS) {
+    const seen = new Map<string, string>();
+    for (const charge of charges) {
+      // A charge without a subcategory has no subcategory to offer.
+      if (kind === 'subcategory' && !charge.subcategory) continue;
+      const group = chargeGroup(charge, kind, fallbacks, countryOf);
+      if (!seen.has(group.key)) seen.set(group.key, group.label);
+    }
+    result[kind] = [...seen]
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label) || a.key.localeCompare(b.key));
+  }
+  return result;
+}
+
 function monthIndex(date: Date, first: Date): number {
   return (date.getFullYear() - first.getFullYear()) * 12 + date.getMonth() - first.getMonth();
 }

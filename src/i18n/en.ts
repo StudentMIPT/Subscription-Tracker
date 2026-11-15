@@ -262,6 +262,14 @@ export const strings = {
       country: 'Card country',
       currency: 'Currency',
     } satisfies Record<GroupBy, string>,
+    filter: {
+      button: 'Filter',
+      buttonCount: (n: number) => `Filter · ${n}`,
+      title: 'Filter',
+      hint: 'Count only the charges that match. Within one kind any pick counts (Entertainment or Music); across kinds all must match (and paid with Revolut). Applies to everything on this screen.',
+      clear: 'Clear',
+      remove: (label: string) => `Remove ${label} from the filter`,
+    },
     choose: {
       button: {
         category: 'Choose categories…',

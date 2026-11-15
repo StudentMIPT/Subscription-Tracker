@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
+import { AnalyticsFilter } from '@/components/analytics-filter';
 import { ChartGroupsSheet } from '@/components/chart-groups-sheet';
 import { ChartLegend, SpendingChart, type ChartGroup } from '@/components/spending-chart';
 import { ThemedText } from '@/components/themed-text';
@@ -31,6 +32,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import {
   chargeGroup,
+  filterChoices,
+  isFilterOn,
+  matchesFilter,
   GROUP_BY_OPTIONS,
   monthKey,
   periodRange,
@@ -41,11 +45,12 @@ import {
   groupTotals,
   withoutGroups,
   type AmountMode,
+  type ChargeFilter,
   type GroupBy,
   type TotalsPeriod,
 } from '@/lib/analytics';
 import { inCurrency } from '@/lib/currency';
-import { buildLedger } from '@/lib/ledger';
+import { buildLedger, type Charge } from '@/lib/ledger';
 import { missingRateDates } from '@/lib/live-rates';
 import { makeConverter } from '@/lib/rate-history';
 import { formatMoney, monthlyTotalMinor, toDateString } from '@/lib/subscription';
@@ -250,13 +255,19 @@ export default function AnalyticsScreen() {
 
   // Every charge up to the end of the planned months, so the current month includes charges still
   // ahead. The React Compiler memoizes these, so they rerun only when their inputs change.
-  const charges = inputs
+  const allCharges = inputs
     ? buildLedger(
         inputs,
         today,
         new Date(today.getFullYear(), today.getMonth() + 1 + AHEAD_MONTHS, 1),
       )
     : [];
+  // The Filter at the top narrows everything on the screen to the charges that match.
+  const fallbacks = strings.analytics.fallbacks;
+  const filtered = isFilterOn(chart.filter);
+  const passes = (c: Charge) => matchesFilter(c, chart.filter, fallbacks, countryOf);
+  const charges = filtered ? allCharges.filter(passes) : allCharges;
+  const setFilter = (filter: ChargeFilter) => updateChart({ filter });
   const missing = missingRateDates(
     charges.map((c) => c.date),
     todayKey,
@@ -286,10 +297,29 @@ export default function AnalyticsScreen() {
     );
   }
 
-  const stored = inputs.map((input) => input.subscription);
+  // A subscription counts toward "per month now" when its current plan would pass the filter.
+  const stored = inputs
+    .map((input) => input.subscription)
+    .filter(
+      (sub) =>
+        !filtered ||
+        passes({
+          subscriptionId: sub.id,
+          name: sub.name,
+          date: todayKey,
+          amountMinor: sub.amountMinor,
+          currency: sub.currency,
+          category: sub.category,
+          subcategory: sub.subcategory,
+          paymentMethod: sub.paymentMethod,
+          billingCount: sub.billingCount,
+          billingUnit: sub.billingUnit,
+          logged: false,
+        }),
+    );
   const subscriptions = inCurrency(stored, rates, currency);
   const monthly = monthlyTotalMinor(subscriptions);
-  if (monthly === 0 && summary.last12Minor === 0) {
+  if (!filtered && monthly === 0 && summary.last12Minor === 0) {
     return <EmptyState title={strings.analytics.title} message={strings.analytics.emptyMessage} />;
   }
 
@@ -379,6 +409,12 @@ export default function AnalyticsScreen() {
               {strings.analytics.inCurrency(currency)}
             </ThemedText>
           </View>
+
+          <AnalyticsFilter
+            filter={chart.filter}
+            choices={filterChoices(allCharges, fallbacks, countryOf)}
+            onChange={setFilter}
+          />
 
           <View style={styles.total}>
             <ThemedText type="subtitle">{money(monthly)}</ThemedText>

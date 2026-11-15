@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/subscriptions';
-import type { AmountMode, GroupBy, TotalsPeriod } from '@/lib/analytics';
+import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
 import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
 
 /** How the Spent per month chart was last set up. */
@@ -18,6 +18,8 @@ export type ChartSettings = {
   picked: Partial<Record<GroupBy, string[]>>;
   /** Groups left out of the chart entirely (not even in Everything else), per grouping. */
   excluded: Partial<Record<GroupBy, string[]>>;
+  /** Which charges the whole Analytics screen counts. */
+  filter: ChargeFilter;
   /** The Total spent card: what it adds up by and over which period. */
   totals: {
     groupBy: GroupBy;
@@ -34,6 +36,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   hidden: {},
   picked: {},
   excluded: {},
+  filter: {},
   totals: { groupBy: 'category', period: 'year' },
 };
 

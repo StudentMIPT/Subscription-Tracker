@@ -1,5 +1,8 @@
 import {
   chargeGroup,
+  filterChoices,
+  filterCount,
+  matchesFilter,
   chartGroupKeys,
   groupTotals,
   monthKey,
@@ -196,5 +199,24 @@ describe('spending over time', () => {
     // Reversed ends are swapped; a missing range means the last 12 months.
     expect(periodRange('custom', today, [], { from: '2025-05', to: '2025-03' }).months).toBe(3);
     expect(periodRange('custom', today, [])).toEqual({ from: new Date(2025, 10, 1), months: 12 });
+  });
+
+  it('filters charges: any picked value of a kind, every kind with picks', () => {
+    const names = {
+      noCategory: 'No category',
+      noPaymentMethod: 'No method',
+      noCountry: 'No country',
+    };
+    const a = charge({ category: 'Entertainment', paymentMethod: 'Revolut' });
+    const b = charge({ category: 'Entertainment', paymentMethod: 'TBC Visa' });
+    const c = charge({ category: 'Music', paymentMethod: 'Revolut' });
+    const filter = { category: ['Entertainment', 'Video'], paymentMethod: ['Revolut'] };
+    expect([a, b, c].map((x) => matchesFilter(x, filter, names))).toEqual([true, false, false]);
+    expect(matchesFilter(c, {}, names)).toBe(true);
+    expect(filterCount(filter)).toBe(3);
+    expect(filterChoices([a, b, c], names).category.map((g) => g.label)).toEqual([
+      'Entertainment',
+      'Music',
+    ]);
   });
 });
