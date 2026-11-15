@@ -231,6 +231,28 @@ export const strings = {
       subscription: 'Subscription',
     } satisfies Record<GroupBy, string>,
     legendHint: 'Tap a name to leave it out of the chart; tap again to bring it back.',
+    choose: {
+      button: {
+        category: 'Choose categories…',
+        subcategory: 'Choose subcategories…',
+        subscription: 'Choose subscriptions…',
+      } satisfies Record<GroupBy, string>,
+      title: {
+        category: 'Categories on the chart',
+        subcategory: 'Subcategories on the chart',
+        subscription: 'Subscriptions on the chart',
+      } satisfies Record<GroupBy, string>,
+      hint: (max: number) =>
+        `Pick up to ${max} to show in their own colour. The rest are added up as Everything else. Amounts are totals over the months on the chart.`,
+      automatic: 'Use the 5 biggest',
+      automaticOn: 'Showing the 5 biggest',
+      full: (max: number) =>
+        `${max} picked, the most there are colours for. Untick one to pick another.`,
+      search: 'Search',
+      inColour: 'In their own colour',
+      inRest: 'In Everything else',
+      done: 'Done',
+    },
     planned: (month: string) => `${month} (planned)`,
     hiddenAmount: (amount: string) => `Not counting ${amount} you left out of the chart.`,
     nothingPlanned: 'Nothing is planned for this month.',

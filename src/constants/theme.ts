@@ -37,8 +37,33 @@ export const Colors = {
  * for colour-blind separation against each mode's background. `rest` is for "everything else".
  */
 export const SeriesColors = {
-  light: { series: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'], rest: '#8D8D86' },
-  dark: { series: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'], rest: '#6F6E69' },
+  // The first 5 colour the biggest groups by default; the rest are for groups you pick yourself.
+  light: {
+    series: [
+      '#2a78d6',
+      '#eb6834',
+      '#1baf7a',
+      '#eda100',
+      '#e87ba4',
+      '#7d5ce0',
+      '#0f9fb5',
+      '#9c6b3c',
+    ],
+    rest: '#8D8D86',
+  },
+  dark: {
+    series: [
+      '#3987e5',
+      '#d95926',
+      '#199e70',
+      '#c98500',
+      '#d55181',
+      '#8f72e8',
+      '#1aa9bd',
+      '#a8774a',
+    ],
+    rest: '#6F6E69',
+  },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

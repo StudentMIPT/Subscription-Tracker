@@ -1,5 +1,7 @@
 import {
   chargeGroup,
+  chartGroupKeys,
+  groupTotals,
   mostExpensive,
   spendingByMonth,
   spendingSummary,
@@ -188,5 +190,20 @@ describe('spending over time', () => {
       totalMinor: 500,
       groups: { Video: 500 },
     });
+  });
+
+  it('colours the 5 biggest groups, or the ones you picked', () => {
+    const months = [
+      {
+        month: new Date(2026, 9, 1),
+        totalMinor: 0,
+        groups: { A: 600, B: 500, C: 400, D: 300, E: 200, F: 100, G: 0 },
+      },
+    ];
+    expect(groupTotals(months).map((g) => g.key)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+    expect(chartGroupKeys(months, undefined, 8)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // Picked order is kept; groups with nothing spent and anything past the limit are left out.
+    expect(chartGroupKeys(months, ['F', 'G', 'Gone', 'A', 'B'], 2)).toEqual(['F', 'A']);
+    expect(chartGroupKeys(months, [], 8)).toEqual([]);
   });
 });

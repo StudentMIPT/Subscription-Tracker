@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
+import { ChartGroupsSheet } from '@/components/chart-groups-sheet';
 import { ChartLegend, SpendingChart, type ChartGroup } from '@/components/spending-chart';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,7 +33,8 @@ import {
   GROUP_BY_OPTIONS,
   mostExpensive,
   spendingSummary,
-  topGroups,
+  chartGroupKeys,
+  groupTotals,
   withoutGroups,
   type AmountMode,
   type GroupBy,
@@ -116,6 +118,7 @@ export default function AnalyticsScreen() {
   // Kept here too so a tap answers at once; every change is also saved for next time.
   const [chartChoice, setChartChoice] = useState<ChartSettings | null>(null);
   const [selected, setSelected] = useState(THIS_MONTH);
+  const [choosing, setChoosing] = useState(false);
   const chart = chartChoice ?? settings?.analyticsChart ?? DEFAULT_CHART_SETTINGS;
   const { mode, groupBy } = chart;
   const hidden = new Set(chart.hidden[groupBy] ?? []);
@@ -126,6 +129,12 @@ export default function AnalyticsScreen() {
   };
   const setMode = (value: AmountMode) => updateChart({ mode: value });
   const setGroupBy = (value: GroupBy) => updateChart({ groupBy: value });
+  const setPicked = (keys: string[] | undefined) => {
+    const picked = { ...chart.picked };
+    if (keys === undefined) delete picked[groupBy];
+    else picked[groupBy] = keys;
+    updateChart({ picked });
+  };
   const toggleGroup = (key: string) => {
     const next = new Set(hidden);
     if (next.has(key)) next.delete(key);
@@ -186,11 +195,14 @@ export default function AnalyticsScreen() {
   const series = [...summary.months, ...summary.ahead];
   // Colours follow the biggest groups over the whole chart, so switching mode or hiding a group
   // doesn't repaint the others.
-  const groups: ChartGroup[] = topGroups(series, palette.series.length).map((key, i) => ({
-    key,
-    label: labels.get(key) ?? key,
-    color: palette.series[i],
-  }));
+  const picked = chart.picked[groupBy];
+  const groups: ChartGroup[] = chartGroupKeys(series, picked, palette.series.length).map(
+    (key, i) => ({
+      key,
+      label: labels.get(key) ?? key,
+      color: palette.series[i],
+    }),
+  );
   const rest: ChartGroup = {
     key: REST,
     label: strings.analytics.everythingElse,
@@ -285,7 +297,28 @@ export default function AnalyticsScreen() {
               selected={index}
               onSelect={setSelected}
             />
-            <ChartLegend groups={legend} hidden={hidden} onToggle={toggleGroup} />
+            <ChartLegend
+              groups={legend}
+              hidden={hidden}
+              onToggle={toggleGroup}
+              chooseLabel={strings.analytics.choose.button[groupBy]}
+              onChoose={() => setChoosing(true)}
+            />
+            <ChartGroupsSheet
+              visible={choosing}
+              title={strings.analytics.choose.title[groupBy]}
+              groups={groupTotals(series).map((g) => ({
+                ...g,
+                label: labels.get(g.key) ?? g.key,
+              }))}
+              shown={groups.map((g) => g.key)}
+              automatic={picked === undefined}
+              colors={palette.series}
+              restColor={palette.rest}
+              money={money}
+              onChange={setPicked}
+              onClose={() => setChoosing(false)}
+            />
             <ThemedText type="small" themeColor="textSecondary">
               {strings.analytics.legendHint}
             </ThemedText>

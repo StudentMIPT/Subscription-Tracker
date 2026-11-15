@@ -129,17 +129,9 @@ export function spendingByMonth(
  * to be shown together as one "everything else" group.
  */
 export function topGroups(months: MonthSpending[], limit: number): string[] {
-  const totals = new Map<string, number>();
-  for (const month of months) {
-    for (const [group, amount] of Object.entries(month.groups)) {
-      totals.set(group, (totals.get(group) ?? 0) + amount);
-    }
-  }
-  return [...totals]
-    .filter(([, total]) => total > 0)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return groupTotals(months)
     .slice(0, limit)
-    .map(([group]) => group);
+    .map((group) => group.key);
 }
 
 /**
@@ -160,6 +152,37 @@ export function withoutGroups(
     }
     return { month: month.month, totalMinor, groups };
   });
+}
+
+/** Every group's total over `months`, biggest first; ties by key. */
+export function groupTotals(months: MonthSpending[]): { key: string; totalMinor: number }[] {
+  const totals = new Map<string, number>();
+  for (const month of months) {
+    for (const [group, amount] of Object.entries(month.groups)) {
+      totals.set(group, (totals.get(group) ?? 0) + amount);
+    }
+  }
+  return [...totals]
+    .filter(([, total]) => total > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([key, totalMinor]) => ({ key, totalMinor }));
+}
+
+/** How many groups get their own colour unless you pick them yourself. */
+export const AUTO_GROUPS = 5;
+
+/**
+ * The groups that get their own colour, in colour order: the ones you `picked` that have spending
+ * in `months` (at most `max`), or, when you picked none, the `AUTO_GROUPS` biggest.
+ */
+export function chartGroupKeys(
+  months: MonthSpending[],
+  picked: string[] | undefined,
+  max: number,
+): string[] {
+  if (picked === undefined) return topGroups(months, Math.min(AUTO_GROUPS, max));
+  const present = new Set(groupTotals(months).map((g) => g.key));
+  return picked.filter((key) => present.has(key)).slice(0, max);
 }
 
 export type SpendingSummary = {

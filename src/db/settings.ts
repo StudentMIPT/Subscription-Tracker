@@ -11,12 +11,18 @@ export type ChartSettings = {
   groupBy: GroupBy;
   /** Legend items switched off, per grouping, by group key. */
   hidden: Partial<Record<GroupBy, string[]>>;
+  /**
+   * Groups you picked to get their own colour, per grouping, in colour order. Missing means the
+   * biggest ones are picked automatically.
+   */
+  picked: Partial<Record<GroupBy, string[]>>;
 };
 
 export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   mode: 'paid',
   groupBy: 'category',
   hidden: {},
+  picked: {},
 };
 
 export type AppSettings = {

@@ -196,10 +196,15 @@ export function ChartLegend({
   groups,
   hidden,
   onToggle,
+  chooseLabel,
+  onChoose,
 }: {
   groups: ChartGroup[];
   hidden: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  /** A last chip that opens the choice of which groups get their own colour. */
+  chooseLabel?: string;
+  onChoose?: () => void;
 }) {
   const theme = useTheme();
   return (
@@ -237,6 +242,21 @@ export function ChartLegend({
           </Pressable>
         );
       })}
+      {onChoose && chooseLabel && (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={6}
+          onPress={onChoose}
+          style={({ pressed }) => [
+            styles.legendItem,
+            { borderWidth: 1, borderColor: theme.tint },
+            pressed && styles.pressed,
+          ]}>
+          <ThemedText type="small" style={{ color: theme.tint }}>
+            {chooseLabel}
+          </ThemedText>
+        </Pressable>
+      )}
     </View>
   );
 }
