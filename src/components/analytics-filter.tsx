@@ -6,7 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import { FILTER_KINDS, filterCount, type ChargeFilter, type GroupBy } from '@/lib/analytics';
+import { FILTER_KINDS, type ChargeFilter, type GroupBy } from '@/lib/analytics';
 
 type Choices = Record<GroupBy, { key: string; label: string }[]>;
 
@@ -14,21 +14,18 @@ function Chip({
   label,
   selected,
   onPress,
-  onRemove,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
-  /** Shows a ✕ and makes the chip a remove button. */
-  onRemove?: boolean;
 }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole={onRemove ? 'button' : 'checkbox'}
-      accessibilityState={onRemove ? undefined : { checked: selected }}
-      accessibilityLabel={onRemove ? strings.analytics.filter.remove(label) : label}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.chip,
         { backgroundColor: selected ? theme.tint : theme.backgroundElement },
@@ -38,15 +35,15 @@ function Chip({
         type="small"
         numberOfLines={1}
         style={{ color: selected ? theme.onTint : theme.text }}>
-        {onRemove ? `${label}  ✕` : label}
+        {label}
       </ThemedText>
     </Pressable>
   );
 }
 
 /**
- * The Filter row at the top of Analytics: a Filter button, the values picked so far as chips you
- * tap to remove, and Clear. The button opens a sheet with every value per kind.
+ * The Filter button at the top of Analytics. It is filled in while a filter is on, and opens a
+ * sheet with every value per kind.
  */
 export function AnalyticsFilter({
   filter,
@@ -60,15 +57,16 @@ export function AnalyticsFilter({
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const count = filterCount(filter);
+  // Counts kinds rather than values, so "all but one category" reads as one filter, not ten.
+  const count = FILTER_KINDS.filter((kind) => (filter[kind]?.length ?? 0) > 0).length;
 
-  const labelOf = (kind: GroupBy, key: string) =>
-    choices[kind].find((c) => c.key === key)?.label ?? key;
   const toggle = (kind: GroupBy, key: string) => {
     const current = filter[kind] ?? [];
     const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
     onChange({ ...filter, [kind]: next });
   };
+  const setAll = (kind: GroupBy, all: boolean) =>
+    onChange({ ...filter, [kind]: all ? choices[kind].map((c) => c.key) : [] });
   const close = () => {
     setQuery('');
     setOpen(false);
@@ -77,41 +75,21 @@ export function AnalyticsFilter({
 
   return (
     <View style={styles.bar}>
-      <View style={styles.row}>
-        <Pressable
-          onPress={() => setOpen(true)}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.chip,
-            styles.filterButton,
-            { borderColor: theme.tint },
-            pressed && styles.pressed,
-          ]}>
-          <ThemedText type="small" style={{ color: theme.tint }}>
-            {count > 0
-              ? strings.analytics.filter.buttonCount(count)
-              : strings.analytics.filter.button}
-          </ThemedText>
-        </Pressable>
-        {FILTER_KINDS.flatMap((kind) =>
-          (filter[kind] ?? []).map((key) => (
-            <Chip
-              key={`${kind}:${key}`}
-              label={labelOf(kind, key)}
-              selected
-              onRemove
-              onPress={() => toggle(kind, key)}
-            />
-          )),
-        )}
-        {count > 0 && (
-          <Pressable onPress={() => onChange({})} accessibilityRole="button" hitSlop={Spacing.two}>
-            <ThemedText type="small" style={{ color: theme.tint }}>
-              {strings.analytics.filter.clear}
-            </ThemedText>
-          </Pressable>
-        )}
-      </View>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.chip,
+          styles.filterButton,
+          { borderColor: theme.tint, backgroundColor: count > 0 ? theme.tint : 'transparent' },
+          pressed && styles.pressed,
+        ]}>
+        <ThemedText type="small" style={{ color: count > 0 ? theme.onTint : theme.tint }}>
+          {count > 0
+            ? strings.analytics.filter.buttonCount(count)
+            : strings.analytics.filter.button}
+        </ThemedText>
+      </Pressable>
 
       <Modal
         visible={open}
@@ -159,11 +137,24 @@ export function AnalyticsFilter({
                 (c) => picked.includes(c.key) || !needle || c.label.toLowerCase().includes(needle),
               );
               if (shown.length === 0) return null;
+              const allPicked = picked.length >= choices[kind].length;
               return (
                 <View key={kind} style={styles.section}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">
-                    {strings.analytics.groupBy[kind]}
-                  </ThemedText>
+                  <View style={styles.sectionHeader}>
+                    <ThemedText type="smallBold" themeColor="textSecondary" style={styles.flex}>
+                      {strings.analytics.groupBy[kind]}
+                    </ThemedText>
+                    <Pressable
+                      onPress={() => setAll(kind, !allPicked)}
+                      accessibilityRole="button"
+                      hitSlop={Spacing.two}>
+                      <ThemedText type="small" style={{ color: theme.tint }}>
+                        {allPicked
+                          ? strings.analytics.filter.selectNone
+                          : strings.analytics.filter.selectAll}
+                      </ThemedText>
+                    </Pressable>
+                  </View>
                   <View style={styles.wrap}>
                     {shown.map((c) => (
                       <Chip
@@ -186,13 +177,7 @@ export function AnalyticsFilter({
 
 const styles = StyleSheet.create({
   bar: {
-    gap: Spacing.two,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.two,
+    alignItems: 'flex-start',
   },
   chip: {
     maxWidth: '100%',
@@ -239,6 +224,14 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: Spacing.two,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  flex: {
+    flex: 1,
   },
   wrap: {
     flexDirection: 'row',

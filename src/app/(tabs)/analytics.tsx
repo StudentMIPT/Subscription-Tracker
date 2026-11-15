@@ -7,6 +7,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
 import { AnalyticsFilter } from '@/components/analytics-filter';
 import { ChartGroupsSheet } from '@/components/chart-groups-sheet';
+import { SelectField } from '@/components/select-field';
 import { ChartLegend, SpendingChart, type ChartGroup } from '@/components/spending-chart';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -447,17 +448,13 @@ export default function AnalyticsScreen() {
           </View>
 
           <Section title={strings.analytics.perMonthChart} help={strings.analytics.perMonthHelp}>
-            <View style={styles.total}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {strings.analytics.groupByLabel}
-              </ThemedText>
-              <ChoiceChips
-                options={GROUP_BY_OPTIONS}
-                value={groupBy}
-                onChange={setGroupBy}
-                label={(g) => strings.analytics.groupBy[g]}
-              />
-            </View>
+            <SelectField
+              label={strings.analytics.groupByLabel}
+              options={GROUP_BY_OPTIONS}
+              value={groupBy}
+              onChange={setGroupBy}
+              optionLabel={(g) => strings.analytics.groupBy[g]}
+            />
             <SpendingChart
               months={shown}
               firstAhead={THIS_MONTH + 1}
@@ -551,11 +548,12 @@ export default function AnalyticsScreen() {
                 />
               </View>
             )}
-            <ChoiceChips
+            <SelectField
+              label={strings.analytics.totals.groupByLabel}
               options={GROUP_BY_OPTIONS}
               value={chart.totals.groupBy}
               onChange={setTotalsGroupBy}
-              label={(g) => strings.analytics.groupBy[g]}
+              optionLabel={(g) => strings.analytics.groupBy[g]}
             />
             <ThemedText type="smallBold">
               {chart.totals.period === 'custom'
