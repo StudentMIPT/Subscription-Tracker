@@ -19,6 +19,8 @@ import { formatDate } from '@/lib/locale';
 
 type SubscriptionRowProps = {
   subscription: Subscription;
+  /** The amount in the totals currency, like "≈ $9.85", for a row paid in another currency. */
+  converted?: string | null;
   today: Date;
   onPress: () => void;
 };
@@ -43,7 +45,7 @@ export function chargeLabel(subscription: Subscription, today: Date): string {
   });
 }
 
-export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRowProps) {
+export function SubscriptionRow({ subscription, converted, today, onPress }: SubscriptionRowProps) {
   const theme = useTheme();
   const inactive = statusOn(subscription, today) !== 'active' && subscription.status !== 'trial';
   const details = [
@@ -77,8 +79,10 @@ export function SubscriptionRow({ subscription, today, onPress }: SubscriptionRo
             ? strings.payments.approx(formatMoney(subscription.amountMinor, subscription.currency))
             : formatMoney(subscription.amountMinor, subscription.currency)}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {chargeLabel(subscription, today)}
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {converted
+            ? `${converted} · ${chargeLabel(subscription, today)}`
+            : chargeLabel(subscription, today)}
         </ThemedText>
       </View>
     </Pressable>

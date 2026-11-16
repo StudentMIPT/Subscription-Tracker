@@ -1,5 +1,11 @@
-import { filterOptions, filterSubscriptions, isFiltering, NO_FILTER } from '@/lib/list-filter';
-import type { Subscription } from '@/lib/subscription';
+import {
+  filterOptions,
+  filterSubscriptions,
+  isFiltering,
+  NO_FILTER,
+  orderSubscriptions,
+} from '@/lib/list-filter';
+import { monthlyCostMinor, type Subscription } from '@/lib/subscription';
 
 function sub(overrides: Partial<Subscription>): Subscription {
   return {
@@ -73,5 +79,49 @@ describe('filterOptions', () => {
       statuses: ['trial', 'active', 'paused'],
       categories: ['Entertainment', 'Home & utilities', 'Reading'],
     });
+  });
+});
+
+describe('orderSubscriptions', () => {
+  const list = [
+    sub({ id: 1, name: 'Cancelled', status: 'cancelled', nextChargeDate: '2026-11-16' }),
+    sub({ id: 2, name: 'Later', nextChargeDate: '2026-12-01', amountMinor: 500 }),
+    sub({ id: 3, name: 'Paused', status: 'paused', nextChargeDate: '2026-11-16' }),
+    sub({ id: 4, name: 'Soon', status: 'trial', nextChargeDate: '2026-11-17', amountMinor: 900 }),
+    sub({
+      id: 5,
+      name: 'Annual',
+      category: 'Reading',
+      nextChargeDate: '2027-01-10',
+      amountMinor: 24000,
+      billingUnit: 'year',
+    }),
+  ];
+  const cost = (s: Subscription) => monthlyCostMinor(s);
+  const order = (o: Parameters<typeof orderSubscriptions>[1]) =>
+    orderSubscriptions(list, o, today, cost);
+
+  it('sorts by next charge, then paused, then cancelled', () => {
+    expect(ids(order('next')[0].subscriptions)).toEqual([4, 2, 5, 3, 1]);
+  });
+
+  it('sorts by monthly cost, highest first, keeping status order', () => {
+    expect(ids(order('cost')[0].subscriptions)).toEqual([5, 4, 2, 3, 1]);
+  });
+
+  it('sorts by name', () => {
+    expect(ids(order('name')[0].subscriptions)).toEqual([5, 2, 4, 3, 1]);
+  });
+
+  it('groups by category, the costliest first, with what is paid now per month', () => {
+    const sections = order('category');
+    expect(sections.map((s) => s.title)).toEqual(['Reading', 'Entertainment']);
+    expect(sections.map((s) => s.monthlyMinor)).toEqual([2000, 500]);
+    expect(ids(sections[1].subscriptions)).toEqual([4, 2, 3, 1]);
+  });
+
+  it('gives no sections for an empty list', () => {
+    expect(orderSubscriptions([], 'category', today, cost)).toEqual([]);
+    expect(orderSubscriptions([], 'next', today, cost)).toEqual([]);
   });
 });

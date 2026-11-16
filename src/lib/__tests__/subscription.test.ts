@@ -14,7 +14,6 @@ import {
   parseAmount,
   parseDateString,
   presetFor,
-  sortForList,
   toDateString,
   upcomingChargeDate,
   type Subscription,
@@ -106,20 +105,6 @@ describe('money', () => {
 });
 
 describe('list', () => {
-  it('sorts active by next charge, then paused, then cancelled', () => {
-    const today = day('2026-10-15');
-    const sorted = sortForList(
-      [
-        sub({ id: 1, name: 'Cancelled', status: 'cancelled', nextChargeDate: '2026-10-16' }),
-        sub({ id: 2, name: 'Later', nextChargeDate: '2026-11-01' }),
-        sub({ id: 3, name: 'Paused', status: 'paused', nextChargeDate: '2026-10-16' }),
-        sub({ id: 4, name: 'Soon', status: 'trial', nextChargeDate: '2026-10-17' }),
-      ],
-      today,
-    );
-    expect(sorted.map((s) => s.name)).toEqual(['Soon', 'Later', 'Paused', 'Cancelled']);
-  });
-
   it('maps intervals back to presets', () => {
     expect(presetFor(3, 'month')).toBe('quarterly');
     expect(presetFor(1, 'year')).toBe('yearly');

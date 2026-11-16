@@ -31,6 +31,22 @@ export const strings = {
     clearFilters: 'Clear',
     noMatches: 'Nothing matches. Try another word or clear the filters.',
     views: { list: 'List', calendar: 'Calendar' },
+    orderLabel: 'Order',
+    orders: {
+      next: 'Next charge',
+      cost: 'Monthly cost',
+      name: 'Name',
+      category: 'By category',
+    },
+    noCategory: 'No category',
+    sectionTotal: (amount: string) => `${amount} per month`,
+    /** A row's amount in the totals currency, under the amount it is paid in. */
+    converted: (amount: string) => `≈ ${amount}`,
+    settingsTitle: 'Subscriptions list',
+    settingsHint:
+      'Rows paid in another currency can also show the amount in your totals currency, so they compare at a glance.',
+    rowAmountBoth: (currency: string) => `Also in ${currency}`,
+    rowAmountPaid: 'As paid only',
   },
   calendar: {
     previousMonth: 'Previous month',

@@ -232,25 +232,7 @@ export function formatAmountInput(amountMinor: number): string {
   return (amountMinor / 100).toFixed(2).replace('.', formatPrefs().decimal);
 }
 
-// ---------- List ordering ----------
-
-const STATUS_ORDER: Record<SubscriptionStatus, number> = {
-  trial: 0,
-  active: 0,
-  paused: 1,
-  cancelled: 2,
-};
-
-/** Trial and active first by next charge, then paused, then cancelled; ties by name. */
-export function sortForList(subs: Subscription[], today: Date): Subscription[] {
-  const key = (s: Subscription) => upcomingChargeDate(s, today)?.getTime() ?? Infinity;
-  return [...subs].sort(
-    (a, b) =>
-      STATUS_ORDER[statusOn(a, today)] - STATUS_ORDER[statusOn(b, today)] ||
-      key(a) - key(b) ||
-      a.name.localeCompare(b.name),
-  );
-}
+// ---------- Totals ----------
 
 /** Sum of monthly costs of subscriptions that are being paid for right now. */
 export function monthlyTotalMinor(subs: Subscription[], today = new Date()): number {

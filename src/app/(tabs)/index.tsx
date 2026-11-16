@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
 import { ListFilterBar } from '@/components/list-filter-bar';
+import { SelectField } from '@/components/select-field';
 import { PaymentCalendar } from '@/components/payment-calendar';
 import { SubscriptionRow } from '@/components/subscription-row';
 import { ThemedText } from '@/components/themed-text';
@@ -30,16 +31,24 @@ import {
   filterOptions,
   filterSubscriptions,
   isFiltering,
+  LIST_ORDERS,
   NO_FILTER,
+  orderSubscriptions,
   type ListFilter,
+  type ListOrder,
 } from '@/lib/list-filter';
 import {
   formatMoney,
+  monthlyCostMinor,
   monthlyTotalMinor,
-  sortForList,
   statusOn,
   type Subscription,
 } from '@/lib/subscription';
+
+/** One line of the list: a section header or a subscription. */
+type ListItem =
+  | { kind: 'header'; key: string; title: string; amount: string | null }
+  | { kind: 'row'; key: string; subscription: Subscription; converted: string | null };
 
 const VIEWS: SubscriptionsView[] = ['list', 'calendar'];
 
@@ -59,7 +68,20 @@ export default function SubscriptionsScreen() {
   const rates = useRates();
   const totalsCurrency = useTotalsCurrency();
   const [showArchived, setShowArchived] = useState(false);
-  const [filter, setFilter] = useState<ListFilter>(NO_FILTER);
+  // Filters and order are kept for next time too; the search text is not.
+  const [filterChoice, setFilterChoice] = useState<ListFilter | null>(null);
+  const filter = filterChoice ?? settings?.listFilter ?? NO_FILTER;
+  const setFilter = (next: ListFilter) => {
+    setFilterChoice(next);
+    if (next.statuses !== filter.statuses || next.categories !== filter.categories)
+      setAppSetting(db, 'listFilter', { ...next, query: '' });
+  };
+  const [orderChoice, setOrderChoice] = useState<ListOrder | null>(null);
+  const order = orderChoice ?? settings?.listOrder ?? 'next';
+  const setOrder = (value: ListOrder) => {
+    setOrderChoice(value);
+    setAppSetting(db, 'listOrder', value);
+  };
   const today = useToday();
 
   const openNew = () => router.push('/subscription/new');
@@ -97,14 +119,8 @@ export default function SubscriptionsScreen() {
     );
   }
 
-  const current = sortForList(
-    subscriptions.filter((s) => !s.archived),
-    today,
-  );
-  const archived = sortForList(
-    subscriptions.filter((s) => s.archived),
-    today,
-  );
+  const current = subscriptions.filter((s) => !s.archived);
+  const archived = subscriptions.filter((s) => s.archived);
   const activeCount = current.filter((s) => statusOn(s, today) === 'active').length;
 
   // Shown once the list is long, and kept while a filter is on so it can be cleared.
@@ -118,9 +134,51 @@ export default function SubscriptionsScreen() {
     : showArchived
       ? archived
       : [];
-  const shown = [...shownCurrent, ...shownArchived];
   const money = (minor: number) => formatMoney(minor, totalsCurrency);
   const converted = inCurrency(current, rates, totalsCurrency);
+
+  // Every subscription's amount in the totals currency, so rows compare and sort by cost.
+  const inTotals = new Map(
+    inCurrency(subscriptions, rates, totalsCurrency).map((s) => [s.id, s.amountMinor]),
+  );
+  const costOf = (sub: Subscription) =>
+    monthlyCostMinor({ ...sub, amountMinor: inTotals.get(sub.id) ?? sub.amountMinor });
+  const showConverted = settings?.rowConverted ?? true;
+  const rowItem = (sub: Subscription): ListItem => {
+    const amount = inTotals.get(sub.id);
+    return {
+      kind: 'row',
+      key: String(sub.id),
+      subscription: sub,
+      converted:
+        showConverted && sub.currency !== totalsCurrency && amount !== undefined
+          ? strings.list.converted(money(amount))
+          : null,
+    };
+  };
+  const items: ListItem[] = [];
+  for (const section of orderSubscriptions(shownCurrent, order, today, costOf)) {
+    if (section.title !== null)
+      items.push({
+        kind: 'header',
+        key: `h:${section.title}`,
+        title: section.title || strings.list.noCategory,
+        amount:
+          section.monthlyMinor > 0 ? strings.list.sectionTotal(money(section.monthlyMinor)) : null,
+      });
+    items.push(...section.subscriptions.map(rowItem));
+  }
+  const archivedSection = orderSubscriptions(
+    shownArchived,
+    order === 'category' ? 'next' : order,
+    today,
+    costOf,
+  );
+  if (archivedSection.length > 0) {
+    items.push({ kind: 'header', key: 'h:archived', title: strings.list.archived, amount: null });
+    items.push(...archivedSection[0].subscriptions.map(rowItem));
+  }
+  const shownCount = shownCurrent.length + shownArchived.length;
 
   const header = (
     <View style={styles.header}>
@@ -158,7 +216,7 @@ export default function SubscriptionsScreen() {
         <View style={styles.showingRow}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
             {strings.list.showing(
-              shown.length,
+              shownCount,
               current.length + archived.length,
               money(monthlyTotalMinor(inCurrency(shownCurrent, rates, totalsCurrency))),
             )}
@@ -213,22 +271,44 @@ export default function SubscriptionsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <FlatList
-          data={shown}
+          data={items}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          keyExtractor={(item) => String(item.id)}
+          keyExtractor={(item) => item.key}
           contentContainerStyle={styles.list}
-          renderItem={({ item, index }) => (
-            <>
-              {item.archived && index === shownCurrent.length && (
-                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.section}>
-                  {strings.list.archived}
+          renderItem={({ item }) =>
+            item.kind === 'header' ? (
+              <View style={styles.section}>
+                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.flex}>
+                  {item.title}
                 </ThemedText>
-              )}
-              <SubscriptionRow subscription={item} today={today} onPress={() => openEdit(item)} />
+                {item.amount && (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {item.amount}
+                  </ThemedText>
+                )}
+              </View>
+            ) : (
+              <SubscriptionRow
+                subscription={item.subscription}
+                converted={item.converted}
+                today={today}
+                onPress={() => openEdit(item.subscription)}
+              />
+            )
+          }
+          ListHeaderComponent={
+            <>
+              {header}
+              <SelectField
+                label={strings.list.orderLabel}
+                options={LIST_ORDERS}
+                value={order}
+                onChange={setOrder}
+                optionLabel={(option) => strings.list.orders[option]}
+              />
             </>
-          )}
-          ListHeaderComponent={header}
+          }
           ListEmptyComponent={
             <ThemedText themeColor="textSecondary" style={styles.noMatches}>
               {strings.list.noMatches}
@@ -297,8 +377,11 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   section: {
-    marginTop: Spacing.three,
-    marginBottom: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.two,
+    marginTop: Spacing.two,
+    paddingHorizontal: Spacing.one,
   },
   showingRow: {
     flexDirection: 'row',
