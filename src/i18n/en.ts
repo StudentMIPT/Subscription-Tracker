@@ -275,7 +275,10 @@ export const strings = {
         stack: 'What do the colours show?',
         stackHint: 'Each bar is split into colours by this.',
         period: 'Which period?',
-        planned: 'Add the next 6 months of planned charges',
+        planned: 'Add planned charges after this month',
+        plannedMonths: 'Months ahead',
+        plannedFewer: 'One month fewer',
+        plannedMore: 'One month more',
         mode: 'How are charges counted?',
         modes: {
           screen: 'Like the switch on the screen',

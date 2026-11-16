@@ -93,14 +93,15 @@ describe('chart buckets', () => {
 
 describe('chart range', () => {
   it('adds the planned months after the period', () => {
-    const range = chartRange({ period: 'year', planned: true }, today, []);
+    const range = chartRange({ period: 'year', planned: 6 }, today, []);
     expect(range.from).toEqual(new Date(2025, 11, 1));
     expect(range.months).toBe(18);
+    expect(chartRange({ period: 'year', planned: 12 }, today, []).months).toBe(24);
   });
 
   it('keeps a custom period that already reaches past the planned months', () => {
     const range = chartRange(
-      { period: 'custom', from: '2026-01', to: '2027-12', planned: true },
+      { period: 'custom', from: '2026-01', to: '2027-12', planned: 6 },
       today,
       [],
     );
@@ -117,7 +118,7 @@ describe('chart definitions', () => {
       excluded: {},
       totals: { groupBy: 'currency', period: 'custom', from: '2026-01', to: '2026-06' },
     });
-    expect(perMonth).toMatchObject({ x: 'month', stack: 'subscription', planned: true });
+    expect(perMonth).toMatchObject({ x: 'month', stack: 'subscription', planned: 6 });
     expect(perMonth.hidden).toEqual({ subscription: ['#3'] });
     expect(totals).toMatchObject({ x: 'currency', period: 'custom', from: '2026-01' });
     expect(byMethodChart.quick.x).toEqual(['paymentMethod', 'country']);
@@ -140,6 +141,13 @@ describe('chart definitions', () => {
     expect(read?.[0]).toMatchObject({ id: 'a', x: 'category', stack: 'none', period: 'year' });
     expect(read?.[0].quick.x).toBeUndefined();
     expect(normalizeCharts(null)).toBeNull();
+    // The first version saved planned months as on or off.
+    const planned = normalizeCharts([
+      { id: 'b', planned: true },
+      { id: 'c', planned: 99 },
+      { id: 'd', planned: 'x' },
+    ]);
+    expect(planned?.map((c) => c.planned)).toEqual([6, 24, 0]);
   });
 
   it('finds deleted ready-made charts and moves charts within the list', () => {

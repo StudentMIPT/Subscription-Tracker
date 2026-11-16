@@ -31,8 +31,10 @@ export type StackBy = 'none' | GroupBy;
 export type BuiltInChart = 'perMonth' | 'totals' | 'byMethod';
 export const BUILT_IN_CHARTS: readonly BuiltInChart[] = ['perMonth', 'totals', 'byMethod'];
 
-/** Months of planned charges a chart can add after the current month. */
-export const PLANNED_MONTHS = 6;
+/** Planned months a chart adds after the current month when you switch them on, to start with. */
+export const DEFAULT_PLANNED_MONTHS = 6;
+/** The most planned months a chart can add; the screen builds charges up to this far ahead. */
+export const MAX_PLANNED_MONTHS = 24;
 
 export type ChartDef = {
   id: string;
@@ -48,8 +50,8 @@ export type ChartDef = {
   /** The custom period's first and last month, `YYYY-MM`. */
   from?: string;
   to?: string;
-  /** Adds the next `PLANNED_MONTHS` months of planned charges after the period. */
-  planned: boolean;
+  /** How many months of planned charges after the current month to add; 0 adds none. */
+  planned: number;
   /** "screen" follows the When paid / Spread toggle at the top of Analytics. */
   mode: 'screen' | AmountMode;
   /** This chart's own filter; it narrows what the screen's filter already lets through. */
@@ -85,7 +87,7 @@ function blank(id: string): ChartDef {
     x: 'month',
     stack: 'category',
     period: 'year',
-    planned: false,
+    planned: 0,
     mode: 'screen',
     filter: {},
     hidden: {},
@@ -105,7 +107,12 @@ export function builtInChart(kind: BuiltInChart): ChartDef {
   const id = `builtin-${kind}`;
   switch (kind) {
     case 'perMonth':
-      return { ...blank(id), builtIn: kind, planned: true, quick: { stack: true } };
+      return {
+        ...blank(id),
+        builtIn: kind,
+        planned: DEFAULT_PLANNED_MONTHS,
+        quick: { stack: true },
+      };
     case 'totals':
       return {
         ...blank(id),
@@ -194,7 +201,7 @@ export function normalizeCharts(raw: unknown): ChartDef[] | null {
       period: oneOf(['month', 'quarter', 'year', 'all', 'custom'] as const, item.period, 'year'),
       from: typeof item.from === 'string' ? item.from : undefined,
       to: typeof item.to === 'string' ? item.to : undefined,
-      planned: item.planned === true,
+      planned: readPlanned(item.planned),
       mode: oneOf(['screen', 'paid', 'spread'] as const, item.mode, 'screen'),
       filter: isRecord(item.filter) ? (item.filter as ChargeFilter) : {},
       hidden: isRecord(item.hidden) ? (item.hidden as ChartDef['hidden']) : {},
@@ -208,6 +215,13 @@ export function normalizeCharts(raw: unknown): ChartDef[] | null {
     });
   }
   return result;
+}
+
+/** Planned months read back: a whole number from 0 to the most allowed; `true` from the first version meant 6. */
+function readPlanned(value: unknown): number {
+  if (value === true) return DEFAULT_PLANNED_MONTHS;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.min(MAX_PLANNED_MONTHS, Math.max(0, Math.round(value)));
 }
 
 /** The ready-made charts you deleted, so they can be brought back. */
@@ -267,12 +281,16 @@ export function chartRange(
   charges: Charge[],
 ): { from: Date; months: number } {
   const range = periodRange(def.period, today, charges, def);
-  if (!def.planned) return range;
+  if (def.planned <= 0) return range;
   // Planned months follow the current month; a custom period that already reaches past it
   // keeps its own end.
   const current = new Date(today.getFullYear(), today.getMonth(), 1);
   const end = new Date(range.from.getFullYear(), range.from.getMonth() + range.months - 1, 1);
-  const plannedEnd = new Date(current.getFullYear(), current.getMonth() + PLANNED_MONTHS, 1);
+  const plannedEnd = new Date(
+    current.getFullYear(),
+    current.getMonth() + Math.min(def.planned, MAX_PLANNED_MONTHS),
+    1,
+  );
   if (end >= plannedEnd) return range;
   const months =
     (plannedEnd.getFullYear() - range.from.getFullYear()) * 12 +

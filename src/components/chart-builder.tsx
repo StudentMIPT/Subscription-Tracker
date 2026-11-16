@@ -18,7 +18,15 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { GROUP_BY_OPTIONS, type ChargeFilter, type GroupBy } from '@/lib/analytics';
-import { isTimeAxis, stackOptions, TIME_AXES, type ChartDef, type TimeAxis } from '@/lib/charts';
+import {
+  DEFAULT_PLANNED_MONTHS,
+  isTimeAxis,
+  MAX_PLANNED_MONTHS,
+  stackOptions,
+  TIME_AXES,
+  type ChartDef,
+  type TimeAxis,
+} from '@/lib/charts';
 
 const MODES: ChartDef['mode'][] = ['screen', 'paid', 'spread'];
 
@@ -59,6 +67,48 @@ function SwitchRow({
         {label}
       </ThemedText>
       <Switch value={value} onValueChange={onChange} accessibilityLabel={label} />
+    </View>
+  );
+}
+
+/** "Months ahead   ‹  6  ›": a whole number stepped within `min` and `max`. */
+function CountStepper({
+  label,
+  value,
+  min,
+  max,
+  fewer,
+  more,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  fewer: string;
+  more: string;
+  onChange: (value: number) => void;
+}) {
+  const theme = useTheme();
+  const arrow = (by: number, disabled: boolean, text: string, a11y: string) => (
+    <Pressable
+      onPress={() => onChange(value + by)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+      <ThemedText style={{ color: disabled ? theme.textSecondary : theme.tint }}>{text}</ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.switchRow} accessibilityLabel={`${label}: ${value}`}>
+      <ThemedText type="small" style={styles.flex}>
+        {label}
+      </ThemedText>
+      {arrow(-1, value <= min, '‹', fewer)}
+      <ThemedText style={styles.count}>{value}</ThemedText>
+      {arrow(1, value >= max, '›', more)}
     </View>
   );
 }
@@ -163,9 +213,25 @@ export function ChartBuilder({
             <PeriodPicker def={draft} context={context} onChange={setDraft} />
             <SwitchRow
               label={text.planned}
-              value={draft.planned}
-              onChange={(planned) => setDraft((d) => ({ ...d, planned }))}
+              value={draft.planned > 0}
+              onChange={(on) =>
+                setDraft((d) => ({
+                  ...d,
+                  planned: on ? initial.planned || DEFAULT_PLANNED_MONTHS : 0,
+                }))
+              }
             />
+            {draft.planned > 0 && (
+              <CountStepper
+                label={text.plannedMonths}
+                value={draft.planned}
+                min={1}
+                max={MAX_PLANNED_MONTHS}
+                fewer={text.plannedFewer}
+                more={text.plannedMore}
+                onChange={(planned) => setDraft((d) => ({ ...d, planned }))}
+              />
+            )}
           </Question>
 
           <Question title={text.mode}>
@@ -251,5 +317,18 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  stepButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  count: {
+    minWidth: 28,
+    textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

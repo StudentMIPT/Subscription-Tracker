@@ -178,7 +178,7 @@ export function PeriodPicker({
   context: ChartContext;
   onChange: (def: ChartDef) => void;
 }) {
-  const range = chartRange({ ...def, planned: false }, context.today, context.charges);
+  const range = chartRange({ ...def, planned: 0 }, context.today, context.charges);
   const from = range.from;
   const to = new Date(from.getFullYear(), from.getMonth() + range.months - 1, 1);
   const setCustom = (a: Date, b: Date) => onChange({ ...def, from: monthKey(a), to: monthKey(b) });

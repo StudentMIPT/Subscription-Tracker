@@ -47,7 +47,7 @@ import {
   missingBuiltIns,
   moveChart,
   newChart,
-  PLANNED_MONTHS,
+  MAX_PLANNED_MONTHS,
   type ChartDef,
 } from '@/lib/charts';
 import { inCurrency } from '@/lib/currency';
@@ -120,7 +120,7 @@ export default function AnalyticsScreen() {
     ? buildLedger(
         inputs,
         today,
-        new Date(today.getFullYear(), today.getMonth() + 1 + PLANNED_MONTHS, 1),
+        new Date(today.getFullYear(), today.getMonth() + 1 + MAX_PLANNED_MONTHS, 1),
       )
     : [];
   // The Filter at the top narrows everything on the screen to the charges that match.
@@ -191,7 +191,7 @@ export default function AnalyticsScreen() {
     palette,
     // Custom periods reach from the first charge to the last planned month.
     firstMonth: periodRange('all', today, charges).from,
-    lastMonth: new Date(today.getFullYear(), today.getMonth() + PLANNED_MONTHS, 1),
+    lastMonth: new Date(today.getFullYear(), today.getMonth() + MAX_PLANNED_MONTHS, 1),
   };
   const choices = filterChoices(allCharges, fallbacks, countryOf);
   const deletedBuiltIns = missingBuiltIns(charts);
