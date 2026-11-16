@@ -136,3 +136,66 @@ export function currencySections(options: {
   ];
   return sections.filter((section) => section.codes.length > 0);
 }
+
+/**
+ * Short signs for currencies people are likely to pay in. A code missing here is written out
+ * (CHF 12.00), so the amount is never ambiguous.
+ */
+const SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  GEL: '₾',
+  RUB: '₽',
+  KZT: '₸',
+  AMD: '֏',
+  TRY: '₺',
+  UAH: '₴',
+  ILS: '₪',
+  INR: '₹',
+  JPY: '¥',
+  CNY: 'CN¥',
+  KRW: '₩',
+  VND: '₫',
+  PHP: '₱',
+  NGN: '₦',
+  THB: '฿',
+  PLN: 'zł',
+  AZN: '₼',
+  CAD: 'CA$',
+  AUD: 'A$',
+  NZD: 'NZ$',
+  HKD: 'HK$',
+  SGD: 'S$',
+  BRL: 'R$',
+  MXN: 'MX$',
+};
+
+/** The currency's sign, like ₾ for GEL, or null when it has no short sign the app knows. */
+export function currencySymbol(code: string): string | null {
+  return SYMBOLS[code] ?? null;
+}
+
+/** Digits after the point the currency is written with: 2 for most, 0 for JPY and the like. */
+function fractionDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
+/** The amount with the currency's sign in front, like ₾55.00 or ₽3,490.00; else CHF 12.00. */
+export function formatWithSymbol(amountMinor: number, currency: string): string {
+  const digits = fractionDigits(currency);
+  const number = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amountMinor / 100);
+  const symbol = currencySymbol(currency);
+  if (symbol) return `${amountMinor < 0 ? '-' : ''}${symbol}${number.replace('-', '')}`;
+  return `${currency} ${number}`;
+}

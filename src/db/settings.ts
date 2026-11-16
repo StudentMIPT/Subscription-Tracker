@@ -45,6 +45,12 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   totals: { groupBy: 'category', period: 'year' },
 };
 
+/** How the Subscriptions tab shows subscriptions. */
+export type SubscriptionsView = 'list' | 'calendar';
+
+/** Which amounts the payment calendar shows: as they will be paid, or in the totals currency. */
+export type CalendarAmounts = 'original' | 'converted';
+
 export type AppSettings = {
   /** Preselected on every new subscription. */
   defaultCurrency: string;
@@ -60,6 +66,10 @@ export type AppSettings = {
   analyticsChart: ChartSettings;
   /** The charts on the Analytics tab, in order; null until you change one. */
   analyticsCharts: ChartDef[] | null;
+  /** The Subscriptions tab's last choice of list or payment calendar. */
+  subscriptionsView: SubscriptionsView;
+  /** How the payment calendar shows each payment's amount. */
+  calendarAmounts: CalendarAmounts;
 };
 
 const DEFAULTS: AppSettings = {
@@ -70,6 +80,8 @@ const DEFAULTS: AppSettings = {
   reminders: DEFAULT_REMINDER_SETTINGS,
   analyticsChart: DEFAULT_CHART_SETTINGS,
   analyticsCharts: null,
+  subscriptionsView: 'list',
+  calendarAmounts: 'original',
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
@@ -80,6 +92,8 @@ const KEYS: Record<keyof AppSettings, string> = {
   reminders: 'reminders',
   analyticsChart: 'analytics_chart',
   analyticsCharts: 'analytics_charts',
+  subscriptionsView: 'subscriptions_view',
+  calendarAmounts: 'calendar_amounts',
 };
 
 /**
@@ -119,6 +133,8 @@ export async function getAppSettings(
       totals: { ...DEFAULT_CHART_SETTINGS.totals, ...read('analyticsChart').totals },
     },
     analyticsCharts: normalizeCharts(read('analyticsCharts')),
+    subscriptionsView: read('subscriptionsView') === 'calendar' ? 'calendar' : 'list',
+    calendarAmounts: read('calendarAmounts') === 'converted' ? 'converted' : 'original',
   };
 }
 

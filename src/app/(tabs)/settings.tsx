@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { pickFile, shareFile } from '@/backup/files';
 import { CategorySettings } from '@/components/category-settings';
+import { ChoiceChips } from '@/components/choice-chips';
 import { CurrencyPicker } from '@/components/currency-picker';
 import { CurrencySettings } from '@/components/currency-settings';
 import { PaymentMethodSettings } from '@/components/payment-method-settings';
@@ -16,7 +17,7 @@ import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constan
 import { exportFullBackup, restoreFullBackup } from '@/db/full-backup';
 import { refreshLiveRates } from '@/db/live-rates';
 import { DATABASE_VERSION } from '@/db/migrations';
-import { setAppSetting } from '@/db/settings';
+import { setAppSetting, type CalendarAmounts } from '@/db/settings';
 import { importSubscriptions, listSubscriptions, setCustomRate } from '@/db/subscriptions';
 import {
   useAppSettings,
@@ -25,6 +26,7 @@ import {
   usePaymentMethods,
   useCustomRates,
   useLiveRates,
+  useTotalsCurrency,
 } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
@@ -42,6 +44,8 @@ import { fullBackupToJson, parseFullBackup, type FullBackup } from '@/lib/full-b
 import { formatDay } from '@/lib/history';
 import type { LiveRates } from '@/lib/live-rates';
 import { toDateString } from '@/lib/subscription';
+
+const CALENDAR_AMOUNTS: CalendarAmounts[] = ['original', 'converted'];
 
 /** How many unreadable rows the import summary lists before "and N more". */
 const MAX_LISTED_ERRORS = 5;
@@ -192,6 +196,7 @@ export default function SettingsScreen() {
   const categories = useCategoryTree();
   const { currenciesInUse, hasRate } = useFormOptions();
   const appSettings = useAppSettings();
+  const totalsCurrency = useTotalsCurrency();
   const paymentMethods = usePaymentMethods();
   const shown = appSettings?.rateCurrency ?? appSettings?.defaultCurrency ?? BASE_CURRENCY;
   const rates = withDefaultRates(custom ?? {}, live?.rates);
@@ -335,6 +340,21 @@ export default function SettingsScreen() {
 
           <Section title={strings.settings.currencies} hint={strings.settings.currenciesHint}>
             {appSettings && <CurrencySettings settings={appSettings} />}
+          </Section>
+
+          <Section title={strings.calendar.settingsTitle} hint={strings.calendar.settingsHint}>
+            {appSettings && (
+              <ChoiceChips
+                options={CALENDAR_AMOUNTS}
+                value={appSettings.calendarAmounts}
+                onChange={(value) => setAppSetting(db, 'calendarAmounts', value)}
+                label={(option) =>
+                  option === 'original'
+                    ? strings.calendar.amountsOriginal
+                    : strings.calendar.amountsConverted(totalsCurrency)
+                }
+              />
+            )}
           </Section>
 
           <Section title={strings.reminders.title} hint={strings.reminders.hint}>

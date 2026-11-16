@@ -5,10 +5,12 @@ import { useColorScheme } from 'react-native';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/migrations';
 import { useLiveRateSync } from '@/hooks/use-live-rate-sync';
 import { useReminderSync } from '@/hooks/use-reminder-sync';
+import { useReminderTap } from '@/hooks/use-reminder-tap';
 
 /** Renders nothing; lives inside the database provider so it can read subscriptions. */
 function BackgroundSync() {
   useReminderSync();
+  useReminderTap();
   useLiveRateSync();
   return null;
 }
