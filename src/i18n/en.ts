@@ -28,6 +28,35 @@ export const strings = {
       `Showing ${shown} of ${total} · ${amount} per month`,
     clearFilters: 'Clear',
     noMatches: 'Nothing matches. Try another word or clear the filters.',
+    views: { list: 'List', calendar: 'Calendar' },
+  },
+  calendar: {
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    thisMonth: 'Today',
+    /** The month's figures, in the totals currency. */
+    paidAndDue: (paid: string, due: string) => `Paid ${paid} · still due ${due}`,
+    paid: (amount: string) => `Paid ${amount}`,
+    due: (amount: string) => `Due ${amount}`,
+    nothing: 'No payments this month.',
+    nothingOnDay: 'No payments on this day.',
+    nothingLeft: 'Nothing more to pay this month.',
+    showMonth: 'Show the whole month',
+    showPaid: (n: number) =>
+      n === 1
+        ? 'Show 1 payment made earlier this month'
+        : `Show ${n} payments made earlier this month`,
+    hidePaid: 'Hide payments already made',
+    /** Accessibility label of a day cell. */
+    dayLabel: (date: string, amount: string | null) =>
+      amount ? `${date}, payments ${amount}` : date,
+    paidTag: 'Paid',
+    loggedTag: 'Logged bill',
+    settingsTitle: 'Payment calendar',
+    settingsHint:
+      "How the calendar on the Subscriptions tab shows amounts. The month's paid and still due figures are always in the totals currency.",
+    amountsOriginal: 'As paid (₾55.00)',
+    amountsConverted: (currency: string) => `In ${currency}`,
   },
   row: {
     today: 'Today',
