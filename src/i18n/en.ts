@@ -3,6 +3,7 @@
  * providing another object with the same shape.
  */
 import type { GroupBy, TotalsPeriod } from '@/lib/analytics';
+import type { TimeAxis } from '@/lib/charts';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -256,16 +257,84 @@ export const strings = {
     vsBefore: 'vs the 12 months before',
     noComparison: 'not enough history',
     change: (percent: number) => `${percent > 0 ? '+' : ''}${percent}%`,
-    perMonthChart: 'Spent per month',
+    charts: {
+      spentPer: {
+        month: 'Spent per month',
+        quarter: 'Spent per quarter',
+        year: 'Spent per year',
+      } satisfies Record<TimeAxis, string>,
+      spendingBy: (group: string) => `Spending by ${group.toLowerCase()}`,
+      totalsTitle: 'Total spent',
+      menuLabel: (title: string) => `Options for ${title}`,
+      edit: 'Edit chart…',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      delete: 'Delete chart',
+      cancel: 'Cancel',
+      deleteTitle: (title: string) => `Delete "${title}"?`,
+      deleteMessage: 'Only the chart goes; your subscriptions and payments stay as they are.',
+      deleteBuiltInMessage:
+        'Only the chart goes; your subscriptions and payments stay as they are. You can bring it back at the bottom of this screen.',
+      newChart: 'New chart',
+      bringBack: (title: string) => `Bring back ${title}`,
+      ownFilter: (n: number) =>
+        n === 1
+          ? 'Counts only what its own filter lets through (1 kind).'
+          : `Counts only what its own filter lets through (${n} kinds).`,
+      oneBar: 'Only one bar in this period. Pick a longer one to compare.',
+      splitBy: 'Split by',
+      help: [
+        'Tap a bar to see what it was spent on. Faded bars ahead are planned charges from your billing schedule.',
+        'Tap a name under the chart to leave it out for a moment; tap again to bring it back. "Choose…" picks which items get their own colour, or hides one for good.',
+        "Amounts in other currencies are converted at the rate of their own date: the exact day for the last 90 days, the 1st of the month before that. Planned months use today's rate.",
+        'Tap ⋯ to change what the chart shows, move it or delete it.',
+      ],
+      builder: {
+        newTitle: 'New chart',
+        editTitle: 'Edit chart',
+        cancel: 'Cancel',
+        save: 'Save',
+        add: 'Add',
+        preview: 'Preview',
+        name: 'Name',
+        x: 'What is each bar?',
+        xHint:
+          'A step of time draws bars side by side; a group draws one row per item, biggest first.',
+        xTime: 'Time',
+        xGroup: 'Group',
+        stack: 'What do the colours show?',
+        stackHint: 'Each bar is split into colours by this.',
+        period: 'Which period?',
+        planned: 'Add planned charges after this month',
+        plannedMonths: 'Months ahead',
+        plannedFewer: 'One month fewer',
+        plannedMore: 'One month more',
+        mode: 'How are charges counted?',
+        modes: {
+          screen: 'Like the switch on the screen',
+          paid: 'When paid',
+          spread: 'Spread over months',
+        },
+        filter: 'Which charges?',
+        filterHint:
+          "The screen's Filter applies first; this chart's own filter narrows it further. Leave it empty to count everything the screen counts.",
+        filterSheetHint:
+          'Count only the charges that match, on this chart only. Within one kind any pick counts; across kinds all must match. The Filter at the top of the screen still applies.',
+        quick: 'Switches on the card',
+        quickHint: 'Change these straight on the chart, without opening this page.',
+        quickPeriod: 'Period',
+        quickX: 'Split by',
+        quickStack: 'Colours',
+      },
+      axes: {
+        month: 'Month',
+        quarter: 'Quarter',
+        year: 'Year',
+      } satisfies Record<TimeAxis, string>,
+      stackNone: 'One colour',
+    },
     helpLabel: (title: string) => `About ${title}`,
-    perMonthHelp: [
-      'Tap a month to see what it was spent on. Faded months ahead are planned charges from your billing schedule.',
-      'Tap a name under the chart to leave it out for a moment; tap again to bring it back. "Choose…" picks which items get their own colour, or hides one for good.',
-      "Amounts in other currencies are converted at the rate of their own date: the exact day for the last 90 days, the 1st of the month before that. Planned months use today's rate.",
-    ],
     totals: {
-      title: 'Total spent',
-      groupByLabel: 'Split by',
       periods: {
         month: '1M',
         quarter: '3M',

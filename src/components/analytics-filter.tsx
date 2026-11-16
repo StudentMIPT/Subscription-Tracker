@@ -49,10 +49,13 @@ export function AnalyticsFilter({
   filter,
   choices,
   onChange,
+  hint = strings.analytics.filter.hint,
 }: {
   filter: ChargeFilter;
   choices: Choices;
   onChange: (filter: ChargeFilter) => void;
+  /** What the filter applies to, under the sheet's title. */
+  hint?: string;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -118,7 +121,7 @@ export function AnalyticsFilter({
             </View>
           </View>
           <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-            {strings.analytics.filter.hint}
+            {hint}
           </ThemedText>
           <TextInput
             value={query}

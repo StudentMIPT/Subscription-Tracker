@@ -3,9 +3,14 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/changes';
 import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
+import { normalizeCharts, type ChartDef } from '@/lib/charts';
 import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
 
-/** How the Spent per month chart was last set up. */
+/**
+ * Screen-wide Analytics choices: the When paid / Spread toggle and the Filter. The other fields
+ * are how Spent per month and Total spent were set up before charts could be customized; they
+ * seed the ready-made charts the first time.
+ */
 export type ChartSettings = {
   mode: AmountMode;
   groupBy: GroupBy;
@@ -57,8 +62,10 @@ export type AppSettings = {
   totalsCurrency: string | null;
   /** When and whether to remind before charges and trial ends. */
   reminders: ReminderSettings;
-  /** The Spent per month chart's choices on the Analytics tab. */
+  /** Screen-wide choices on the Analytics tab. */
   analyticsChart: ChartSettings;
+  /** The charts on the Analytics tab, in order; null until you change one. */
+  analyticsCharts: ChartDef[] | null;
   /** The Subscriptions tab's last choice of list or payment calendar. */
   subscriptionsView: SubscriptionsView;
   /** How the payment calendar shows each payment's amount. */
@@ -72,6 +79,7 @@ const DEFAULTS: AppSettings = {
   totalsCurrency: null,
   reminders: DEFAULT_REMINDER_SETTINGS,
   analyticsChart: DEFAULT_CHART_SETTINGS,
+  analyticsCharts: null,
   subscriptionsView: 'list',
   calendarAmounts: 'original',
 };
@@ -83,6 +91,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   totalsCurrency: 'totals_currency',
   reminders: 'reminders',
   analyticsChart: 'analytics_chart',
+  analyticsCharts: 'analytics_charts',
   subscriptionsView: 'subscriptions_view',
   calendarAmounts: 'calendar_amounts',
 };
@@ -123,6 +132,7 @@ export async function getAppSettings(
       ...read('analyticsChart'),
       totals: { ...DEFAULT_CHART_SETTINGS.totals, ...read('analyticsChart').totals },
     },
+    analyticsCharts: normalizeCharts(read('analyticsCharts')),
     subscriptionsView: read('subscriptionsView') === 'calendar' ? 'calendar' : 'list',
     calendarAmounts: read('calendarAmounts') === 'converted' ? 'converted' : 'original',
   };

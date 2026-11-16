@@ -6,11 +6,15 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MonthSpending } from '@/lib/analytics';
+import type { TimeAxis } from '@/lib/charts';
 
 export type ChartGroup = { key: string; label: string; color: string };
 
 type SpendingChartProps = {
+  /** One bar each; `month` is the first month of the bar's step of time. */
   months: MonthSpending[];
+  /** What one bar covers. Default: a month. */
+  axis?: TimeAxis;
   /** Index of the first planned month; it and the months after it are drawn faded. */
   firstAhead: number;
   /** Stacked bottom to top in this order. Amounts of groups not listed go to `rest`. */
@@ -62,6 +66,26 @@ export function labelledMonths(months: Date[], selected: number): Set<number> {
   return labelled;
 }
 
+/**
+ * Which bars of quarters or years get a label: all of them when they fit, otherwise every other
+ * one counted back from the selected bar, so the selected one is always named.
+ */
+export function labelledSteps(count: number, selected: number): Set<number> {
+  const every = count <= 8 ? 1 : Math.ceil(count / 6);
+  const anchor = selected >= 0 && selected < count ? selected : count - 1;
+  const labelled = new Set<number>();
+  for (let i = 0; i < count; i++) if ((anchor - i) % every === 0) labelled.add(i);
+  return labelled;
+}
+
+/** "Q1 '26" for a quarter, "2026" for a year. */
+export function stepAxisLabel(start: Date, axis: TimeAxis): string {
+  if (axis === 'year') return String(start.getFullYear());
+  if (axis === 'quarter')
+    return `Q${Math.floor(start.getMonth() / 3) + 1} '${String(start.getFullYear()).slice(2)}`;
+  return monthAxisLabel(start);
+}
+
 /** "Apr", or "Jan '27" for January so the year is always on the axis. */
 export function monthAxisLabel(month: Date): string {
   const name = month.toLocaleDateString('en-US', { month: 'short' });
@@ -74,6 +98,7 @@ export function monthAxisLabel(month: Date): string {
  */
 export function SpendingChart({
   months,
+  axis = 'month',
   firstAhead,
   groups,
   rest,
@@ -85,14 +110,17 @@ export function SpendingChart({
   const listed = new Set(groups.map((g) => g.key));
 
   const slot = width > 0 ? (width - Y_LABEL_WIDTH - Spacing.two) / months.length : 0;
-  const barWidth = Math.max(6, Math.floor(slot * 0.6));
+  const barWidth = Math.max(6, Math.min(40, Math.floor(slot * 0.6)));
   const spacing = Math.max(2, slot - barWidth);
   const maxValue = niceStep(Math.max(...months.map((m) => m.totalMinor))) * SECTIONS;
 
-  const labelled = labelledMonths(
-    months.map((m) => m.month),
-    selected,
-  );
+  const labelled =
+    axis === 'month'
+      ? labelledMonths(
+          months.map((m) => m.month),
+          selected,
+        )
+      : labelledSteps(months.length, selected);
 
   const stackData = months.map((month, index) => {
     const restAmount = Object.entries(month.groups)
@@ -104,12 +132,20 @@ export function SpendingChart({
     ].filter((part) => part.value > 0);
     const isSelected = index === selected;
     const ahead = index >= firstAhead;
-    const label = labelled.has(index) ? monthAxisLabel(month.month) : '';
+    const label = labelled.has(index) ? stepAxisLabel(month.month, axis) : '';
     return {
       label,
       // A wider box than the bar's slot, centred under the bar, so "Jan '27" fits.
       labelComponent: () => (
-        <View style={[styles.xLabel, { marginLeft: (slot - X_LABEL_WIDTH) / 2 }]}>
+        <View
+          style={[
+            styles.xLabel,
+            // The last label ends at the chart's edge rather than spilling past it.
+            {
+              marginLeft:
+                index === months.length - 1 ? slot - X_LABEL_WIDTH : (slot - X_LABEL_WIDTH) / 2,
+            },
+          ]}>
           <Text
             numberOfLines={1}
             style={[
@@ -143,7 +179,7 @@ export function SpendingChart({
       style={styles.container}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="adjustable"
-      accessibilityLabel="Spending per month">
+      accessibilityLabel={`Spending per ${axis}`}>
       {width > 0 && selected >= 0 && (
         <View
           pointerEvents="none"
