@@ -531,12 +531,16 @@ export const strings = {
   reminders: {
     channelName: 'Reminders',
     title: 'Reminders',
-    hint: 'Notifications before a subscription renews or a free trial ends. Each subscription can override the days in its own Reminder field.',
+    hint: 'Notifications before a subscription renews or a free trial ends. A charge can have up to three, like a week before and the day before. A subscription with its own days in its Reminder field gets one.',
     on: 'On',
     off: 'Off',
     chargeDays: 'Before a charge',
     trialDays: 'Before a trial ends',
     timeLabel: 'Time',
+    addExtra: 'Add another reminder',
+    remove: 'Remove',
+    extraLabel: (n: number) => `Reminder ${n} before a charge`,
+    removeExtra: (n: number) => `Remove reminder ${n}`,
     daysBefore: (n: number) =>
       n === 0 ? 'days before (same day)' : n === 1 ? 'day before' : 'days before',
     time: (hour: number, minute: number) => formatTime(hour, minute),

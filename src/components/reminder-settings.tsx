@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { DaysInput } from '@/components/days-input';
@@ -8,12 +8,22 @@ import { ThemedText } from '@/components/themed-text';
 import { TimeField } from '@/components/time-field';
 import { Spacing } from '@/constants/theme';
 import { setAppSetting } from '@/db/settings';
+import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import type { ReminderSettings as Settings } from '@/lib/reminders';
+import { MAX_EXTRA_REMINDERS, type ReminderSettings as Settings } from '@/lib/reminders';
 
 /** Reminders on or off, days before a charge or trial end, and time of day, for the Settings tab. */
 export function ReminderSettings({ settings }: { settings: Settings }) {
   const db = useSQLiteContext();
+  const theme = useTheme();
+  const extras = settings.extraChargeDays ?? [];
+  const setExtra = (index: number, days: number | null) =>
+    save({
+      extraChargeDays:
+        days === null
+          ? extras.filter((_, i) => i !== index)
+          : extras.map((value, i) => (i === index ? days : value)),
+    });
   const save = (patch: Partial<Settings>) =>
     setAppSetting(db, 'reminders', { ...settings, ...patch });
 
@@ -33,6 +43,38 @@ export function ReminderSettings({ settings }: { settings: Settings }) {
               onChange={(chargeDays) => save({ chargeDays })}
               accessibilityLabel={strings.reminders.chargeDays}
             />
+            {extras.map((days, index) => (
+              // Keyed by count too, so removing one starts the fields over from the saved days.
+              <View key={`${index}/${extras.length}`} style={styles.extra}>
+                <DaysInput
+                  value={days}
+                  onChange={(next) => setExtra(index, next)}
+                  accessibilityLabel={strings.reminders.extraLabel(index + 2)}
+                />
+                <Pressable
+                  onPress={() => setExtra(index, null)}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.reminders.removeExtra(index + 2)}
+                  hitSlop={Spacing.two}>
+                  <ThemedText type="small" style={{ color: theme.tint }}>
+                    {strings.reminders.remove}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ))}
+            {extras.length < MAX_EXTRA_REMINDERS && (
+              <Pressable
+                onPress={() =>
+                  save({ extraChargeDays: [...extras, settings.chargeDays === 7 ? 1 : 7] })
+                }
+                accessibilityRole="button"
+                hitSlop={Spacing.two}
+                style={styles.add}>
+                <ThemedText type="small" style={{ color: theme.tint }}>
+                  + {strings.reminders.addExtra}
+                </ThemedText>
+              </Pressable>
+            )}
           </Group>
           <Group label={strings.reminders.trialDays}>
             <DaysInput
@@ -69,5 +111,14 @@ const styles = StyleSheet.create({
   },
   group: {
     gap: Spacing.two,
+  },
+  extra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  add: {
+    alignSelf: 'flex-start',
   },
 });

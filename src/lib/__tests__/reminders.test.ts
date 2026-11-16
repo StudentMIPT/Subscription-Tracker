@@ -96,6 +96,38 @@ describe('reminder settings', () => {
     expect(remindersFor(sub({ reminderDays: REMINDER_OFF }), now)).toEqual([]);
   });
 
+  it('gives each charge a reminder for every day set in Settings', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 1, extraChargeDays: [7, 1] };
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-11-18' }), now, settings);
+    expect(reminders.map((r) => [r.chargeDate.getDate(), r.daysBefore])).toEqual([
+      [18, 7],
+      [18, 1],
+      [18, 7],
+      [18, 1],
+      [18, 7],
+      [18, 1],
+    ]);
+    expect(reminders[0].fireAt).toEqual(new Date(2026, 10, 11, 9));
+    expect(reminders[1].fireAt).toEqual(new Date(2026, 10, 17, 9));
+  });
+
+  it('keeps the later reminder of a charge whose earlier one has passed', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 1, extraChargeDays: [7] };
+    const [first, second] = remindersFor(sub({ nextChargeDate: '2026-10-20' }), now, settings);
+    expect(first).toMatchObject({ daysBefore: 1, fireAt: new Date(2026, 9, 19, 9) });
+    expect(second).toMatchObject({ daysBefore: 7, fireAt: new Date(2026, 10, 13, 9) });
+  });
+
+  it('gives one reminder to a subscription with its own days', () => {
+    const settings = { ...DEFAULT_REMINDER_SETTINGS, extraChargeDays: [7] };
+    const reminders = remindersFor(
+      sub({ nextChargeDate: '2026-11-18', reminderDays: 2 }),
+      now,
+      settings,
+    );
+    expect(reminders.map((r) => r.daysBefore)).toEqual([2, 2, 2]);
+  });
+
   it('schedules nothing when reminders are off in Settings', () => {
     const settings = { ...DEFAULT_REMINDER_SETTINGS, enabled: false };
     expect(remindersFor(sub({}), now, settings)).toEqual([]);
