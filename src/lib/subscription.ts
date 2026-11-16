@@ -1,4 +1,5 @@
 /** Domain types and pure helpers for subscriptions. No React or database code here. */
+import { formatPrefs, localizeNumber } from '@/lib/locale';
 
 export type BillingUnit = 'day' | 'week' | 'month' | 'year';
 
@@ -211,11 +212,11 @@ export function monthlyCostMinor(
 
 export function formatMoney(amountMinor: number, currency: string): string {
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-      amountMinor / 100,
+    return localizeNumber(
+      new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amountMinor / 100),
     );
   } catch {
-    return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+    return localizeNumber(`${(amountMinor / 100).toFixed(2)} ${currency}`);
   }
 }
 
@@ -226,8 +227,9 @@ export function parseAmount(text: string): number | null {
   return Math.round(Number(normalized) * 100);
 }
 
+/** The amount for a text field, with the phone's decimal separator: 9.99 or 9,99. */
 export function formatAmountInput(amountMinor: number): string {
-  return (amountMinor / 100).toFixed(2);
+  return (amountMinor / 100).toFixed(2).replace('.', formatPrefs().decimal);
 }
 
 // ---------- List ordering ----------

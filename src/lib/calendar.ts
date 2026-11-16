@@ -5,6 +5,7 @@
 import { BASE_CURRENCY } from '@/constants/currency';
 import { toBaseMinor, type Rates } from '@/lib/currency';
 import { buildLedger, type Charge, type LedgerInput } from '@/lib/ledger';
+import { localizeNumber } from '@/lib/locale';
 import { toDateString } from '@/lib/subscription';
 
 /** A charge with its amount also in the totals currency. */
@@ -144,10 +145,10 @@ export function compactAmount(amountMinor: number): string {
   const units = amountMinor / 100;
   const short = (value: number, suffix: string) => {
     const rounded = value >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
-    return `${rounded}${suffix}`;
+    return localizeNumber(`${rounded}${suffix}`);
   };
   if (units >= 999_500) return short(units / 1_000_000, 'M');
   if (units >= 999.5) return short(units / 1_000, 'k');
-  if (units < 9.95) return String(Math.round(units * 10) / 10);
+  if (units < 9.95) return localizeNumber(String(Math.round(units * 10) / 10));
   return String(Math.round(units));
 }

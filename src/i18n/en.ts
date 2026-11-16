@@ -4,6 +4,7 @@
  */
 import type { GroupBy, TotalsPeriod } from '@/lib/analytics';
 import type { TimeAxis } from '@/lib/charts';
+import { formatTime } from '@/lib/locale';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -522,11 +523,7 @@ export const strings = {
     timeLabel: 'Time',
     daysBefore: (n: number) =>
       n === 0 ? 'days before (same day)' : n === 1 ? 'day before' : 'days before',
-    time: (hour: number, minute: number) =>
-      new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
+    time: (hour: number, minute: number) => formatTime(hour, minute),
     charge: {
       title: (name: string, days: number) =>
         days === 0

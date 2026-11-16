@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { parseDateString, toDateString } from '@/lib/subscription';
+import { formatDate } from '@/lib/locale';
 
 type DateFieldProps = {
   /** `YYYY-MM-DD` */
@@ -24,12 +25,7 @@ export function DateField({ value, onChange, accessibilityLabel }: DateFieldProp
   const [open, setOpen] = useState(false);
   const date = parseDateString(value) ?? new Date();
 
-  const label = date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const label = formatDate(date, { weekday: 'short', month: 'short', day: true, year: true });
 
   const onPress = () => {
     if (Platform.OS === 'android') {

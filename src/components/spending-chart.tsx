@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MonthSpending } from '@/lib/analytics';
 import type { TimeAxis } from '@/lib/charts';
+import { localizeNumber } from '@/lib/locale';
 
 export type ChartGroup = { key: string; label: string; color: string };
 
@@ -37,7 +38,7 @@ const STACK_GAP = 2;
 function compact(minor: number): string {
   const major = minor / 100;
   if (major >= 10_000) return `${Math.round(major / 1000)}k`;
-  if (major >= 1000) return `${(major / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  if (major >= 1000) return localizeNumber(`${(major / 1000).toFixed(1).replace(/\.0$/, '')}k`);
   return String(Math.round(major));
 }
 

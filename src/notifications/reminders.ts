@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { strings } from '@/i18n/en';
 import { planReminders, type Reminder, type ReminderSettings } from '@/lib/reminders';
 import { formatMoney, type Subscription } from '@/lib/subscription';
+import { formatDate } from '@/lib/locale';
 
 const ANDROID_CHANNEL_ID = 'reminders';
 
@@ -36,7 +37,7 @@ async function ensurePermission(): Promise<boolean> {
 function content(reminder: Reminder, sub: Subscription): Notifications.NotificationContentInput {
   const amount = formatMoney(sub.amountMinor, sub.currency);
   const price = sub.variableAmount ? strings.payments.approx(amount) : amount;
-  const date = reminder.chargeDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const date = formatDate(reminder.chargeDate, { month: 'short', day: true });
   const text = reminder.kind === 'trial' ? strings.reminders.trial : strings.reminders.charge;
   return {
     title: text.title(sub.name, reminder.daysBefore),

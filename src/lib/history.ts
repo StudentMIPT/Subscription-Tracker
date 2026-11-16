@@ -9,6 +9,7 @@ import {
   type Subscription,
   type SubscriptionInput,
 } from '@/lib/subscription';
+import { formatDate } from '@/lib/locale';
 
 /** The parts of a subscription a Change plan replaces. */
 export type NewPlan = {
@@ -65,12 +66,12 @@ export function describePlan(plan: NewPlan): string {
   return [plan.plan, price, plan.paymentMethod].filter(Boolean).join(' · ');
 }
 
-/** "Oct 17, 2026" */
+/** "Oct 17, 2026", or "17 Oct 2026" where the day comes first. */
 export function formatDay(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return value;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatDate(date, { month: 'short', day: true, year: true });
 }
 
 function describeStatus(sub: Pick<SubscriptionInput, 'status' | 'statusSince'>): string {

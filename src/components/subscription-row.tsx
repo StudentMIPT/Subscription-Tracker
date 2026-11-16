@@ -15,6 +15,7 @@ import {
   upcomingChargeDate,
   type Subscription,
 } from '@/lib/subscription';
+import { formatDate } from '@/lib/locale';
 
 type SubscriptionRowProps = {
   subscription: Subscription;
@@ -35,10 +36,10 @@ export function chargeLabel(subscription: Subscription, today: Date): string {
   if (days === 0) return strings.row.today;
   if (days === 1) return strings.row.tomorrow;
   if (days <= 30) return strings.row.inDays(days);
-  return next.toLocaleDateString('en-US', {
+  return formatDate(next, {
     month: 'short',
-    day: 'numeric',
-    year: next.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    day: true,
+    year: next.getFullYear() !== today.getFullYear(),
   });
 }
 
