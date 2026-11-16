@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { strings } from '@/i18n/en';
 import { inCurrency } from '@/lib/currency';
+import { dueWithinMinor } from '@/lib/ledger';
 import {
   FILTERS_FROM,
   filterOptions,
@@ -97,6 +98,7 @@ export default function SubscriptionsScreen() {
       : [];
   const shown = [...shownCurrent, ...shownArchived];
   const money = (minor: number) => formatMoney(minor, totalsCurrency);
+  const converted = inCurrency(current, rates, totalsCurrency);
 
   return (
     <ThemedView style={styles.container}>
@@ -124,11 +126,15 @@ export default function SubscriptionsScreen() {
                 {addButton}
               </View>
               <View style={styles.total}>
-                <ThemedText type="subtitle">
-                  {money(monthlyTotalMinor(inCurrency(current, rates, totalsCurrency)))}
-                </ThemedText>
+                <ThemedText type="subtitle">{money(monthlyTotalMinor(converted))}</ThemedText>
                 <ThemedText themeColor="textSecondary">
                   {strings.list.perMonth} · {strings.list.activeCount(activeCount)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {strings.list.dueSoon(
+                    money(dueWithinMinor(converted, today, 7)),
+                    money(dueWithinMinor(converted, today, 30)),
+                  )}
                 </ThemedText>
               </View>
               {showFilters && (

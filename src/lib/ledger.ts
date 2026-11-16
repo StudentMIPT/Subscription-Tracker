@@ -146,3 +146,24 @@ export function buildLedger(inputs: LedgerInput[], today: Date, until: Date): Ch
     .flatMap((input) => subscriptionCharges(input, today, until))
     .sort((a, b) => a.date.localeCompare(b.date) || a.subscriptionId - b.subscriptionId);
 }
+
+/**
+ * What the schedule will charge from `today` up to, but not including, `days` days later, added up
+ * as is: convert the subscriptions to one currency first. Archived subscriptions aren't counted.
+ */
+export function dueWithinMinor(subscriptions: Subscription[], today: Date, days: number): number {
+  const from = toDateString(today);
+  const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+  let total = 0;
+  for (const subscription of subscriptions) {
+    if (subscription.archived) continue;
+    // Only charges still ahead are read, and those come from the current plan alone.
+    const charges = subscriptionCharges(
+      { subscription, pastPlans: [], payments: [] },
+      today,
+      until,
+    );
+    for (const charge of charges) if (charge.date >= from) total += charge.amountMinor;
+  }
+  return total;
+}

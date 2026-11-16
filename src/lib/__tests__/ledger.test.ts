@@ -1,4 +1,4 @@
-import { buildLedger, chargeDates, subscriptionCharges } from '@/lib/ledger';
+import { buildLedger, chargeDates, dueWithinMinor, subscriptionCharges } from '@/lib/ledger';
 import type { Payment } from '@/lib/payments';
 import { toDateString, type PastPlan, type Subscription } from '@/lib/subscription';
 
@@ -191,5 +191,47 @@ describe('buildLedger', () => {
       ['2026-10-03', 2],
       ['2026-10-15', 1],
     ]);
+  });
+});
+
+describe('dueWithinMinor', () => {
+  const today = new Date(2026, 10, 15);
+
+  it('adds up charges from today up to the last day of the window', () => {
+    const subs = [
+      sub({ id: 1, amountMinor: 1000, nextChargeDate: '2026-11-15' }),
+      sub({ id: 2, amountMinor: 500, nextChargeDate: '2026-11-21' }),
+      sub({ id: 3, amountMinor: 300, nextChargeDate: '2026-11-22' }),
+    ];
+    expect(dueWithinMinor(subs, today, 7)).toBe(1500);
+    // The monthly ones come round again on Dec 15 and after; only the first is inside 30 days.
+    expect(dueWithinMinor(subs, today, 30)).toBe(1800);
+    expect(dueWithinMinor(subs, today, 31)).toBe(2800);
+  });
+
+  it('counts every charge of a weekly plan', () => {
+    const weekly = sub({ amountMinor: 200, billingUnit: 'week', nextChargeDate: '2026-11-16' });
+    // Nov 16, 23, 30, Dec 7 and 14.
+    expect(dueWithinMinor([weekly], today, 30)).toBe(1000);
+    expect(dueWithinMinor([weekly], today, 7)).toBe(200);
+  });
+
+  it('leaves out archived, paused and cancelled subscriptions', () => {
+    const subs = [
+      sub({ id: 1, nextChargeDate: '2026-11-16', archived: true }),
+      sub({ id: 2, nextChargeDate: '2026-11-16', status: 'paused', statusSince: '2026-11-01' }),
+      sub({ id: 3, nextChargeDate: '2026-11-16', status: 'cancelled', statusSince: '2026-11-10' }),
+    ];
+    expect(dueWithinMinor(subs, today, 30)).toBe(0);
+  });
+
+  it('still counts a charge before a cancel date that is ahead', () => {
+    const leaving = sub({
+      amountMinor: 700,
+      nextChargeDate: '2026-11-16',
+      status: 'cancelled',
+      statusSince: '2026-11-20',
+    });
+    expect(dueWithinMinor([leaving], today, 30)).toBe(700);
   });
 });
