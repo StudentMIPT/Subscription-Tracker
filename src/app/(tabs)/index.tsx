@@ -196,6 +196,7 @@ export default function SubscriptionsScreen() {
                 inputs={ledgerInputs.filter((input) => ids.has(input.subscription.id))}
                 rates={rates}
                 currency={totalsCurrency}
+                amounts={settings?.calendarAmounts ?? 'original'}
                 today={today}
                 onOpen={(id) =>
                   router.push({ pathname: '/subscription/[id]', params: { id: String(id) } })

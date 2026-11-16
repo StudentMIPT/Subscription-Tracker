@@ -23,7 +23,14 @@ export type CalendarDay = {
   charges: CalendarCharge[];
   /** The day's charges added up in the totals currency. */
   totalMinor: number;
+  /**
+   * The day's charges added up per currency they are paid in, the biggest (in the totals
+   * currency) first.
+   */
+  byCurrency: CurrencyAmount[];
 };
+
+export type CurrencyAmount = { currency: string; amountMinor: number; shownMinor: number };
 
 export type CalendarMonth = {
   /** Weeks of 7 cells; null for the days outside the month. */
@@ -82,6 +89,7 @@ export function calendarMonth(
     day: i + 1,
     charges: [],
     totalMinor: 0,
+    byCurrency: [],
   }));
 
   let paidMinor = 0;
@@ -94,10 +102,24 @@ export function calendarMonth(
     const past = charge.date < todayKey;
     day.charges.push({ ...charge, shownMinor, past });
     day.totalMinor += shownMinor;
+    const same = day.byCurrency.find((a) => a.currency === charge.currency);
+    if (same) {
+      same.amountMinor += charge.amountMinor;
+      same.shownMinor += shownMinor;
+    } else {
+      day.byCurrency.push({
+        currency: charge.currency,
+        amountMinor: charge.amountMinor,
+        shownMinor,
+      });
+    }
     if (past) paidMinor += shownMinor;
     else dueMinor += shownMinor;
   }
-  for (const day of days) day.charges.sort((a, b) => b.shownMinor - a.shownMinor);
+  for (const day of days) {
+    day.charges.sort((a, b) => b.shownMinor - a.shownMinor);
+    day.byCurrency.sort((a, b) => b.shownMinor - a.shownMinor);
+  }
 
   const order = weekdayOrder(firstWeekday);
   const lead = order.indexOf(start.getDay());
@@ -115,16 +137,17 @@ export function calendarMonth(
 }
 
 /**
- * A short amount for a day cell, in whole units without the currency: 9.99 → "10", 1,250 → "1.3k",
- * 2,400,000 → "2.4M". The header says which currency.
+ * A short amount for a day cell, without the currency: 2.49 → "2.5", 9.99 → "10", 1,250 → "1.3k",
+ * 2,400,000 → "2.4M". Small amounts keep one decimal so €2.49 doesn't read as €2.
  */
 export function compactAmount(amountMinor: number): string {
-  const units = Math.round(amountMinor / 100);
+  const units = amountMinor / 100;
   const short = (value: number, suffix: string) => {
     const rounded = value >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
     return `${rounded}${suffix}`;
   };
-  if (units >= 1_000_000) return short(units / 1_000_000, 'M');
-  if (units >= 1_000) return short(units / 1_000, 'k');
-  return String(units);
+  if (units >= 999_500) return short(units / 1_000_000, 'M');
+  if (units >= 999.5) return short(units / 1_000, 'k');
+  if (units < 9.95) return String(Math.round(units * 10) / 10);
+  return String(Math.round(units));
 }

@@ -153,11 +153,33 @@ describe('convertMinor', () => {
 });
 
 describe('compactAmount', () => {
-  it('rounds to whole units and shortens large ones', () => {
+  it('keeps one decimal under 10 and shortens large amounts', () => {
     expect(compactAmount(999)).toBe('10');
+    expect(compactAmount(249)).toBe('2.5');
+    expect(compactAmount(300)).toBe('3');
     expect(compactAmount(45_000)).toBe('450');
     expect(compactAmount(125_000)).toBe('1.3k');
     expect(compactAmount(34_900_000)).toBe('349k');
     expect(compactAmount(240_000_000)).toBe('2.4M');
+  });
+});
+
+describe('byCurrency', () => {
+  it('adds a day up per currency paid in, the biggest first', () => {
+    const month = calendarMonth(
+      [
+        input(sub({ id: 1, currency: 'EUR', amountMinor: 300 })),
+        input(sub({ id: 2, currency: 'USD', amountMinor: 500 })),
+        input(sub({ id: 3, currency: 'EUR', amountMinor: 400 })),
+      ],
+      november,
+      today,
+      rates,
+      'USD',
+    );
+    expect(month.chargeDays[0].byCurrency).toEqual([
+      { currency: 'EUR', amountMinor: 700, shownMinor: 1400 },
+      { currency: 'USD', amountMinor: 500, shownMinor: 500 },
+    ]);
   });
 });

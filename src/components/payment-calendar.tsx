@@ -15,7 +15,8 @@ import {
   type CalendarCharge,
   type CalendarDay,
 } from '@/lib/calendar';
-import type { Rates } from '@/lib/currency';
+import { currencySymbol, formatWithSymbol, type Rates } from '@/lib/currency';
+import type { CalendarAmounts } from '@/db/settings';
 import type { LedgerInput } from '@/lib/ledger';
 import { formatMoney, parseDateString, toDateString } from '@/lib/subscription';
 
@@ -25,6 +26,12 @@ type PaymentCalendarProps = {
   rates: Rates;
   /** The totals currency: day amounts and the month's figures are shown in it. */
   currency: string;
+  /**
+   * `original` shows each payment in the currency it is paid in (₾55); `converted` shows day and
+   * payment amounts in the totals currency too. The month's figures are always in the totals
+   * currency, since they add up different currencies.
+   */
+  amounts: CalendarAmounts;
   today: Date;
   onOpen: (subscriptionId: number) => void;
 };
@@ -57,7 +64,17 @@ function dayTitle(date: string): string {
  * payments of the chosen day, or of the whole month. Past payments come from history and logged
  * bills, later ones from each schedule.
  */
-export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: PaymentCalendarProps) {
+/** Currencies a day cell lists before "+N" in `original` mode. */
+const CELL_CURRENCIES = 2;
+
+export function PaymentCalendar({
+  inputs,
+  rates,
+  currency,
+  amounts,
+  today,
+  onOpen,
+}: PaymentCalendarProps) {
   const theme = useTheme();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -68,6 +85,25 @@ export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: Paym
   const shown = calendarMonth(inputs, month, today, rates, currency, weekStart);
   const todayKey = toDateString(today);
   const money = (minor: number) => formatMoney(minor, currency);
+  const original = amounts === 'original';
+  /** What a day adds up to: per currency paid in, or in the totals currency. */
+  const dayTotal = (day: CalendarDay) =>
+    original
+      ? day.byCurrency.map((a) => formatWithSymbol(a.amountMinor, a.currency)).join(' · ')
+      : money(day.totalMinor);
+  /** The short amounts under a day's number. */
+  const cellLines = (day: CalendarDay): string[] => {
+    if (!original) return [compactAmount(day.totalMinor)];
+    const lines = day.byCurrency.slice(0, CELL_CURRENCIES).map((a) => {
+      const symbol = currencySymbol(a.currency);
+      return symbol
+        ? `${symbol}${compactAmount(a.amountMinor)}`
+        : `${a.currency} ${compactAmount(a.amountMinor)}`;
+    });
+    const more = day.byCurrency.length - CELL_CURRENCIES;
+    if (more > 0) lines.push(`+${more}`);
+    return lines;
+  };
   const byId = new Map(inputs.map((i) => [i.subscription.id, i.subscription]));
 
   const goTo = (next: number) => {
@@ -127,7 +163,7 @@ export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: Paym
         accessibilityState={{ selected: isSelected }}
         accessibilityLabel={strings.calendar.dayLabel(
           dayTitle(day.date),
-          hasCharges ? money(day.totalMinor) : null,
+          hasCharges ? dayTotal(day) : null,
         )}
         style={({ pressed }) => [
           styles.cell,
@@ -143,18 +179,26 @@ export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: Paym
             {day.day}
           </ThemedText>
         </View>
-        <ThemedText
-          type="small"
-          numberOfLines={1}
-          style={[styles.cellAmount, { color: allPast ? theme.textSecondary : theme.tint }]}>
-          {hasCharges ? compactAmount(day.totalMinor) : ' '}
-        </ThemedText>
+        {(hasCharges ? cellLines(day) : [' ']).map((line, i) => (
+          <ThemedText
+            key={i}
+            type="small"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[styles.cellAmount, { color: allPast ? theme.textSecondary : theme.tint }]}>
+            {line}
+          </ThemedText>
+        ))}
       </Pressable>
     );
   };
 
   const chargeRow = (charge: CalendarCharge, index: number) => {
-    const converted = charge.currency !== currency;
+    const converted = !original && charge.currency !== currency;
+    const price = original
+      ? formatWithSymbol(charge.amountMinor, charge.currency)
+      : formatMoney(charge.amountMinor, charge.currency);
     // A bill that changes every time is only an estimate until it is logged.
     const estimate = !charge.logged && byId.get(charge.subscriptionId)?.variableAmount === true;
     const tags = [charge.past ? strings.calendar.paidTag : null];
@@ -183,11 +227,7 @@ export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: Paym
           {charge.name}
         </ThemedText>
         <View style={[styles.side, charge.past && styles.past]}>
-          <ThemedText>
-            {estimate
-              ? strings.payments.approx(formatMoney(charge.amountMinor, charge.currency))
-              : formatMoney(charge.amountMinor, charge.currency)}
-          </ThemedText>
+          <ThemedText>{estimate ? strings.payments.approx(price) : price}</ThemedText>
           {detail !== '' && (
             <ThemedText type="small" themeColor="textSecondary">
               {detail}
@@ -277,7 +317,7 @@ export function PaymentCalendar({ inputs, rates, currency, today, onOpen }: Paym
                   {day.date === todayKey ? strings.row.today : dayTitle(day.date)}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {money(day.totalMinor)}
+                  {dayTotal(day)}
                 </ThemedText>
               </View>
               {day.charges.map(chargeRow)}
@@ -321,6 +361,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: Spacing.half,
     alignItems: 'center',
     paddingVertical: Spacing.one,
     borderRadius: Spacing.two,

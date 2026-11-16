@@ -1,5 +1,7 @@
 import {
   crossRate,
+  currencySymbol,
+  formatWithSymbol,
   currencyName,
   currencySections,
   inBaseCurrency,
@@ -144,5 +146,16 @@ describe('rates shown in another currency', () => {
     expect(roundRate(125.123456)).toBe(125.12);
     expect(roundRate(0.0123456)).toBe(0.01235);
     expect(roundRate(1.23456)).toBe(1.235);
+  });
+});
+
+describe('formatWithSymbol', () => {
+  it('puts the sign in front, or the code when there is no sign', () => {
+    expect(formatWithSymbol(5500, 'GEL')).toBe('₾55.00');
+    expect(formatWithSymbol(349000, 'RUB')).toBe('₽3,490.00');
+    expect(formatWithSymbol(249, 'EUR')).toBe('€2.49');
+    expect(formatWithSymbol(1200, 'CHF')).toBe('CHF 12.00');
+    expect(currencySymbol('KZT')).toBe('₸');
+    expect(currencySymbol('CHF')).toBeNull();
   });
 });

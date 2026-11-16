@@ -52,6 +52,11 @@ export const strings = {
       amount ? `${date}, payments ${amount}` : date,
     paidTag: 'Paid',
     loggedTag: 'Logged bill',
+    settingsTitle: 'Payment calendar',
+    settingsHint:
+      "How the calendar on the Subscriptions tab shows amounts. The month's paid and still due figures are always in the totals currency.",
+    amountsOriginal: 'As paid (₾55.00)',
+    amountsConverted: (currency: string) => `In ${currency}`,
   },
   row: {
     today: 'Today',
