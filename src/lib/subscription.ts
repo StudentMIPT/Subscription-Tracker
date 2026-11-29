@@ -68,6 +68,8 @@ export type Subscription = {
   reminderDays: number | null;
   /** Once, or again until Done, overriding Settings; `null` uses Settings. */
   reminderStyle: 'once' | 'untilDone' | null;
+  /** Your own words shown in this subscription's reminders, like "Top up the card". */
+  reminderNote: string;
   /** Bills like electricity that differ every time: `amountMinor` is then the estimate. */
   variableAmount: boolean;
   archived: boolean;

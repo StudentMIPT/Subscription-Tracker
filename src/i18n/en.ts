@@ -135,6 +135,8 @@ export const strings = {
     reminderOff: 'Off',
     reminderCustom: 'Custom days',
     reminderStyleDefault: 'Style as in Settings',
+    reminderNote: 'Reminder note',
+    reminderNotePlaceholder: 'Note in the reminder, like "Top up the card"',
     notesPlaceholder: 'Shared with family, promo price until March…',
     archive: 'Archive',
     unarchive: 'Move back to list',
@@ -569,6 +571,8 @@ export const strings = {
             : `${name} renews in ${days} days`,
       body: (price: string, date: string) => `${price} will be charged on ${date}.`,
     },
+    /** The subscription's own note first, then the usual text. */
+    withNote: (note: string, body: string) => (note ? `${note}\n${body}` : body),
     trial: {
       title: (name: string, days: number) =>
         days === 0

@@ -65,7 +65,7 @@ function content(reminder: Reminder, sub: Subscription): Notifications.Notificat
   const text = reminder.kind === 'trial' ? strings.reminders.trial : strings.reminders.charge;
   return {
     title: text.title(sub.name, reminder.daysBefore),
-    body: text.body(price, date),
+    body: strings.reminders.withNote(sub.reminderNote.trim(), text.body(price, date)),
     data: { subscriptionId: sub.id, reminderKey: reminder.key },
     // Repeats of one charge stack as one notification.
     threadIdentifier: reminder.key,
