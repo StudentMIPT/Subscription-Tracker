@@ -1,5 +1,6 @@
 import { isSameSubscription, subscriptionsFromCsv, subscriptionsToCsv } from '@/lib/backup';
 import { parseCsv, toCsv } from '@/lib/csv';
+import { setFormatPrefs, US_FORMAT } from '@/lib/locale';
 import type { Subscription } from '@/lib/subscription';
 
 function sub(overrides: Partial<Subscription>): Subscription {
@@ -67,6 +68,16 @@ describe('subscriptions CSV', () => {
     const { items, errors } = subscriptionsFromCsv(subscriptionsToCsv(subs), 'Other');
     expect(errors).toEqual([]);
     expect(items).toEqual(subs.map(({ id: _id, planSince: _planSince, ...rest }) => rest));
+  });
+
+  it('writes prices with a point whatever the phone format', () => {
+    setFormatPrefs({ dayFirst: true, decimal: ',', group: '.', hour12: false });
+    try {
+      const csv = subscriptionsToCsv([sub({ amountMinor: 123456 })]);
+      expect(parseCsv(csv)[1]).toContain('1234.56');
+    } finally {
+      setFormatPrefs(US_FORMAT);
+    }
   });
 
   it('fills in defaults for optional columns, in any order', () => {

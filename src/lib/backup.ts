@@ -6,7 +6,6 @@ import { REMINDER_OFF } from '@/lib/reminders';
 import {
   BILLING_UNITS,
   STATUSES,
-  formatAmountInput,
   parseAmount,
   parseDateString,
   type BillingUnit,
@@ -57,7 +56,8 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
       name: s.name,
       icon: s.icon,
       plan: s.plan,
-      price: formatAmountInput(s.amountMinor),
+      // Always a point, whatever the phone's format, so the file reads the same everywhere.
+      price: (s.amountMinor / 100).toFixed(2),
       currency: s.currency,
       billing_count: String(s.billingCount),
       billing_unit: s.billingUnit,
