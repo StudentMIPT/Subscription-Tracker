@@ -78,6 +78,8 @@ export type AppSettings = {
   listFilter: ListFilter;
   /** Rows in another currency also show the amount in the totals currency. */
   rowConverted: boolean;
+  /** Totals show cents; off rounds them to whole units. Single prices always keep cents. */
+  totalsCents: boolean;
   /** Charges whose reminder you marked Done, by reminder key (`id:YYYY-MM-DD`). */
   remindersDone: string[];
 };
@@ -95,6 +97,7 @@ const DEFAULTS: AppSettings = {
   listOrder: 'next',
   listFilter: NO_FILTER,
   rowConverted: true,
+  totalsCents: false,
   remindersDone: [],
 };
 
@@ -111,6 +114,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   listOrder: 'list_order',
   listFilter: 'list_filter',
   rowConverted: 'row_converted',
+  totalsCents: 'totals_cents',
   remindersDone: 'reminders_done',
 };
 
@@ -156,6 +160,7 @@ export async function getAppSettings(
     listOrder: LIST_ORDERS.includes(read('listOrder')) ? read('listOrder') : 'next',
     listFilter: normalizeListFilter(read('listFilter')),
     rowConverted: read('rowConverted') !== false,
+    totalsCents: read('totalsCents') === true,
     remindersDone: Array.isArray(read('remindersDone'))
       ? read('remindersDone').filter((key) => typeof key === 'string')
       : [],

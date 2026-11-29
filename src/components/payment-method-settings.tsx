@@ -17,12 +17,18 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { deletePaymentMethod, savePaymentMethod } from '@/db/payment-methods';
+import { moveToPaymentMethod } from '@/db/subscriptions';
+import { useSubscriptions } from '@/hooks/use-subscriptions';
+import { useToday } from '@/hooks/use-today';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import {
   PAYMENT_METHOD_TYPES,
   describePaymentMethod,
+  expiryState,
+  formatExpiry,
   knownCountries,
+  parseExpiry,
   type PaymentMethod,
   type PaymentMethodInput,
 } from '@/lib/payment-methods';
@@ -34,12 +40,14 @@ const EMPTY: PaymentMethodInput = {
   bank: '',
   country: '',
   last4: '',
+  expires: '',
   active: true,
 };
 
 /** The saved payment methods with an editor, for the Settings tab. */
 export function PaymentMethodSettings({ methods }: { methods: PaymentMethod[] }) {
   const theme = useTheme();
+  const today = useToday();
   // `null` = editor closed; `undefined` id = adding a new one.
   const [editing, setEditing] = useState<{ id?: number; values: PaymentMethodInput } | null>(null);
 
@@ -62,6 +70,13 @@ export function PaymentMethodSettings({ methods }: { methods: PaymentMethod[] })
               {describePaymentMethod(method, strings.paymentMethods.types[method.type])}
               {method.active ? '' : ` · ${strings.paymentMethods.inactive}`}
             </ThemedText>
+            {method.active && expiryState(method, today) && (
+              <ThemedText type="small" themeColor="danger">
+                {expiryState(method, today) === 'expired'
+                  ? strings.paymentMethods.expired
+                  : strings.paymentMethods.expiresSoon}
+              </ThemedText>
+            )}
           </View>
           <ThemedText themeColor="textSecondary">›</ThemedText>
         </Pressable>
@@ -82,6 +97,9 @@ export function PaymentMethodSettings({ methods }: { methods: PaymentMethod[] })
           id={editing.id}
           initial={editing.values}
           countries={knownCountries(methods)}
+          others={methods
+            .filter((m) => m.active && m.id !== editing.id && expiryState(m, today) !== 'expired')
+            .map((m) => m.name)}
           onClose={() => setEditing(null)}
         />
       )}
@@ -93,17 +111,28 @@ function PaymentMethodEditor({
   id,
   initial,
   countries,
+  others,
   onClose,
 }: {
   id?: number;
   initial: PaymentMethodInput;
   countries: string[];
+  /** Methods subscriptions can move to: active and not expired. */
+  others: string[];
   onClose: () => void;
 }) {
   const db = useSQLiteContext();
   const theme = useTheme();
+  const subscriptions = useSubscriptions();
   const [values, setValues] = useState(initial);
+  const [expiry, setExpiry] = useState(initial.expires ? formatExpiry(initial.expires) : '');
   const [error, setError] = useState('');
+  const [moving, setMoving] = useState(false);
+  const [moved, setMoved] = useState('');
+  // Subscriptions still on the list that pay with this method, as saved.
+  const using = (subscriptions ?? []).filter(
+    (sub) => !sub.archived && sub.paymentMethod === initial.name,
+  ).length;
   const set = <K extends keyof PaymentMethodInput>(key: K, value: PaymentMethodInput[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
@@ -112,9 +141,29 @@ function PaymentMethodEditor({
     if (values.last4 && !/^\d{4}$/.test(values.last4.trim())) {
       return setError(strings.paymentMethods.errors.last4);
     }
-    const ok = await savePaymentMethod(db, values, id);
+    const expires = values.type === 'card' ? parseExpiry(expiry) : '';
+    if (expires === null) return setError(strings.paymentMethods.errors.expiry);
+    const ok = await savePaymentMethod(db, { ...values, expires }, id);
     if (!ok) return setError(strings.paymentMethods.errors.taken(values.name.trim()));
     onClose();
+  }
+
+  function moveTo(target: string) {
+    const run = async () => {
+      const count = await moveToPaymentMethod(db, initial.name, target);
+      setMoving(false);
+      setMoved(strings.paymentMethods.moved(count, target));
+    };
+    // Alert has no buttons on web, so move straight away there.
+    if (Platform.OS === 'web') return run();
+    Alert.alert(
+      strings.paymentMethods.moveTitle(using, target),
+      strings.paymentMethods.moveMessage,
+      [
+        { text: strings.form.cancel, style: 'cancel' },
+        { text: strings.paymentMethods.move, onPress: run },
+      ],
+    );
   }
 
   function remove() {
@@ -210,6 +259,18 @@ function PaymentMethodEditor({
               />
             </Field>
           )}
+          {values.type === 'card' && (
+            <Field label={strings.paymentMethods.expiry}>
+              <Input
+                value={expiry}
+                onChangeText={setExpiry}
+                placeholder={strings.paymentMethods.expiryPlaceholder}
+                accessibilityLabel={strings.paymentMethods.expiry}
+                keyboardType="numbers-and-punctuation"
+                maxLength={7}
+              />
+            </Field>
+          )}
           <View style={styles.switchRow}>
             <View style={styles.flex}>
               <ThemedText>{strings.paymentMethods.active}</ThemedText>
@@ -226,6 +287,43 @@ function PaymentMethodEditor({
           {error !== '' && (
             <ThemedText type="small" themeColor="danger">
               {error}
+            </ThemedText>
+          )}
+          {id !== undefined && using > 0 && others.length > 0 && (
+            <View style={styles.move}>
+              <Pressable
+                onPress={() => setMoving((open) => !open)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: moving }}
+                style={({ pressed }) => [
+                  styles.button,
+                  { backgroundColor: theme.backgroundElement },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText style={{ color: theme.tint }}>
+                  {strings.paymentMethods.moveButton(using)}
+                </ThemedText>
+              </Pressable>
+              {moving && (
+                <View style={styles.chips}>
+                  {others.map((name) => (
+                    <Pressable
+                      key={name}
+                      onPress={() => moveTo(name)}
+                      accessibilityRole="button"
+                      style={[styles.suggestion, { borderColor: theme.separator }]}>
+                      <ThemedText type="small" style={{ color: theme.tint }}>
+                        {name}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+          {moved !== '' && (
+            <ThemedText type="small" accessibilityLiveRegion="polite">
+              {moved}
             </ThemedText>
           )}
           {id !== undefined && (
@@ -298,6 +396,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two + Spacing.one,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  move: {
+    gap: Spacing.two,
   },
   switchRow: {
     flexDirection: 'row',

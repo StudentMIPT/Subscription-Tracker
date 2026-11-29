@@ -8,7 +8,9 @@ import {
   activePaymentMethods,
   suggest,
   addInterval,
+  afterScheduledPlan,
   formatMoney,
+  parseScheduledPlan,
   monthlyCostMinor,
   monthlyTotalMinor,
   parseAmount,
@@ -28,6 +30,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     reminderDays: null,
     reminderStyle: null,
     reminderNote: '',
+    scheduledPlan: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
@@ -103,6 +106,8 @@ describe('money', () => {
 
   it('formats money in the given currency', () => {
     expect(formatMoney(1299, 'USD')).toBe('$12.99');
+    expect(formatMoney(1491264, 'USD', { whole: true })).toBe('$14,913');
+    expect(formatMoney(1491249, 'USD', { whole: true })).toBe('$14,912');
   });
 });
 
@@ -241,5 +246,44 @@ describe('icon colours', () => {
     const auto = iconColors('Netflix', '🎬');
     expect(auto.letter).toBe('#FFFFFF');
     expect(iconColors('Netflix', '')).toEqual(auto);
+  });
+});
+
+describe('scheduled plan changes', () => {
+  const scheduled = {
+    plan: 'Max',
+    amountMinor: 10000,
+    currency: 'USD',
+    billingCount: 1,
+    billingUnit: 'month' as const,
+    paymentMethod: 'Visa',
+    startsOn: '2027-01-05',
+  };
+
+  it('reads a stored change and ignores a damaged one', () => {
+    expect(parseScheduledPlan(JSON.stringify(scheduled))).toEqual(scheduled);
+    expect(parseScheduledPlan('')).toBeNull();
+    expect(parseScheduledPlan('{"startsOn":"soon"}')).toBeNull();
+    expect(parseScheduledPlan('not json')).toBeNull();
+  });
+
+  it('shows the subscription as it will be, with the plan it replaces ending that day', () => {
+    const projected = afterScheduledPlan(
+      sub({ plan: 'Pro', amountMinor: 2000, planSince: '2026-03-05', scheduledPlan: scheduled }),
+    );
+    expect(projected?.subscription).toMatchObject({
+      plan: 'Max',
+      amountMinor: 10000,
+      nextChargeDate: '2027-01-05',
+      planSince: '2027-01-05',
+      scheduledPlan: null,
+    });
+    expect(projected?.replaced).toMatchObject({
+      plan: 'Pro',
+      amountMinor: 2000,
+      startsOn: '2026-03-05',
+      endsOn: '2027-01-05',
+    });
+    expect(afterScheduledPlan(sub({}))).toBeNull();
   });
 });

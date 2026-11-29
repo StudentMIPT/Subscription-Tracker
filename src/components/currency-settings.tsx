@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ChoiceChips } from '@/components/choice-chips';
 import { CurrencyListModal, CurrencyPicker } from '@/components/currency-picker';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -10,6 +11,11 @@ import { useFormOptions } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { currencyName } from '@/lib/currency';
+import { formatMoney } from '@/lib/subscription';
+
+const TOTALS_ROUNDING = ['whole', 'cents'] as const;
+/** The sample amount the rounding chips show, in minor units. */
+const SAMPLE_TOTAL = 123456;
 
 /** Default currency, the totals currency and the ordered favourites, for the Settings tab. */
 export function CurrencySettings({ settings }: { settings: AppSettings }) {
@@ -54,6 +60,20 @@ export function CurrencySettings({ settings }: { settings: AppSettings }) {
         <ThemedText type="small" themeColor="textSecondary">
           {strings.settings.totalsCurrencyHint}
         </ThemedText>
+      </View>
+
+      <View style={styles.group}>
+        <ThemedText type="smallBold">{strings.settings.totalsRounding}</ThemedText>
+        <ChoiceChips
+          options={TOTALS_ROUNDING}
+          value={settings.totalsCents ? 'cents' : 'whole'}
+          onChange={(value) => setAppSetting(db, 'totalsCents', value === 'cents')}
+          label={(option) =>
+            formatMoney(SAMPLE_TOTAL, settings.totalsCurrency ?? settings.defaultCurrency, {
+              whole: option === 'whole',
+            })
+          }
+        />
       </View>
 
       <View style={styles.group}>

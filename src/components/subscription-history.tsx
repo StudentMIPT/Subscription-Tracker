@@ -1,11 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { describeEvent, describePlan, formatDay, type HistoryEntry } from '@/lib/history';
-import { formatMoney, type PastPlan, type Spending } from '@/lib/subscription';
+import { formatMoney, type PastPlan, type ScheduledPlan, type Spending } from '@/lib/subscription';
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   const theme = useTheme();
@@ -39,6 +39,38 @@ export function TotalSpent({
       <ThemedText type="small" themeColor="textSecondary">
         {hint}
       </ThemedText>
+    </Card>
+  );
+}
+
+/** A plan change saved ahead: what starts when, with Edit and Cancel. */
+export function ScheduledPlanCard({
+  scheduled,
+  onEdit,
+  onCancel,
+}: {
+  scheduled: ScheduledPlan;
+  onEdit: () => void;
+  onCancel: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Card title={strings.changePlan.scheduledTitle}>
+      <ThemedText>
+        {strings.changePlan.scheduled(describePlan(scheduled), formatDay(scheduled.startsOn))}
+      </ThemedText>
+      <View style={styles.links}>
+        <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={Spacing.two}>
+          <ThemedText type="small" style={{ color: theme.tint }}>
+            {strings.changePlan.editScheduled}
+          </ThemedText>
+        </Pressable>
+        <Pressable onPress={onCancel} accessibilityRole="button" hitSlop={Spacing.two}>
+          <ThemedText type="small" themeColor="danger">
+            {strings.changePlan.cancelScheduled}
+          </ThemedText>
+        </Pressable>
+      </View>
     </Card>
   );
 }
@@ -89,6 +121,10 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
 }
 
 const styles = StyleSheet.create({
+  links: {
+    flexDirection: 'row',
+    gap: Spacing.four,
+  },
   card: {
     gap: Spacing.two,
     padding: Spacing.three,

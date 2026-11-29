@@ -22,7 +22,12 @@ import type { Payment } from '@/lib/payments';
 import { deviceRegion } from '@/lib/device-region';
 import { priceLocationFor, type PriceLocation } from '@/lib/plan-prices';
 import type { PaymentMethod } from '@/lib/payment-methods';
-import { activePaymentMethods, type PastPlan, type Subscription } from '@/lib/subscription';
+import {
+  activePaymentMethods,
+  formatMoney,
+  type PastPlan,
+  type Subscription,
+} from '@/lib/subscription';
 
 // Each query is read once however many screens show it, and again only after a write to one of
 // its topics (see `useQuery`). The empty values below are shared, so "still loading" looks the
@@ -241,4 +246,14 @@ export function useTotalsCurrency(): string {
   const rates = useRates();
   const chosen = settings?.totalsCurrency ?? settings?.defaultCurrency ?? BASE_CURRENCY;
   return (rates[chosen] ?? 0) > 0 ? chosen : BASE_CURRENCY;
+}
+
+/**
+ * Formats a total (the list's monthly total, Analytics, a month in the calendar): whole units
+ * unless Settings asks for cents. Single prices use `formatMoney` and keep their cents.
+ */
+export function useFormatTotal(): (amountMinor: number, currency: string) => string {
+  const settings = useAppSettings();
+  const whole = !(settings?.totalsCents ?? false);
+  return (amountMinor, currency) => formatMoney(amountMinor, currency, { whole });
 }

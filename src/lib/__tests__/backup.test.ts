@@ -12,6 +12,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     reminderDays: null,
     reminderStyle: null,
     reminderNote: '',
+    scheduledPlan: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
@@ -71,7 +72,9 @@ describe('subscriptions CSV', () => {
     ];
     const { items, errors } = subscriptionsFromCsv(subscriptionsToCsv(subs), 'Other');
     expect(errors).toEqual([]);
-    expect(items).toEqual(subs.map(({ id: _id, planSince: _planSince, ...rest }) => rest));
+    expect(items).toEqual(
+      subs.map(({ id: _id, planSince: _planSince, scheduledPlan: _scheduled, ...rest }) => rest),
+    );
   });
 
   it('writes prices with a point whatever the phone format', () => {

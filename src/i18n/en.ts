@@ -165,6 +165,18 @@ export const strings = {
     country: 'Country (optional)',
     countryPlaceholder: 'Russia, Kazakhstan, Georgia…',
     last4: 'Last 4 digits (optional)',
+    expiry: 'Expires (optional)',
+    expiryPlaceholder: 'MM/YY',
+    expired: 'Expired',
+    expiresSoon: 'Expires soon',
+    moveButton: (count: number) =>
+      `Move ${count} ${count === 1 ? 'subscription' : 'subscriptions'} to another method`,
+    moveTitle: (count: number, target: string) =>
+      `Move ${count} ${count === 1 ? 'subscription' : 'subscriptions'} to ${target}?`,
+    moveMessage: 'Archived subscriptions stay as they are. Each move is noted in its history.',
+    move: 'Move',
+    moved: (count: number, target: string) =>
+      `Moved ${count} ${count === 1 ? 'subscription' : 'subscriptions'} to ${target}.`,
     active: 'Active',
     activeHint: 'Inactive methods stay on old subscriptions but are not suggested.',
     inactive: 'inactive',
@@ -174,6 +186,7 @@ export const strings = {
     errors: {
       name: 'Enter a name.',
       last4: 'Enter exactly 4 digits, or leave it empty.',
+      expiry: 'Enter the month and year as on the card, like 03/27, or leave it empty.',
       taken: (name: string) => `${name} already exists.`,
     },
     types: {
@@ -214,11 +227,17 @@ export const strings = {
     button: 'Change plan',
     title: 'Change plan',
     intro: (name: string, current: string) =>
-      `${name} is now on ${current}. The current plan moves to Plan history and the new one is used from the date below.`,
+      `${name} is now on ${current}. From the date below the new plan is used and the current one moves to Plan history.`,
     newPlan: 'New plan (optional)',
     startsOn: 'Starts on',
-    startsOnHint: 'The first charge on the new plan. Later charges follow its billing period.',
-    futureDate: 'Pick today or an earlier date. Scheduling a future change comes later.',
+    startsOnHint:
+      'The first charge on the new plan. A future date schedules the change: until then the current plan stays.',
+    scheduledTitle: 'Scheduled change',
+    scheduled: (plan: string, date: string) => `${plan} from ${date}`,
+    editScheduled: 'Edit',
+    cancelScheduled: 'Cancel change',
+    editingScheduled: (date: string) =>
+      `You are editing the change scheduled for ${date}. Saving replaces it.`,
     beforeCurrent: 'Pick a date after the current plan started.',
   },
   history: {
@@ -229,6 +248,8 @@ export const strings = {
     unarchived: 'Moved back to the list',
     edited: 'Edited',
     planChanged: (date: string) => `Plan changed from ${date}`,
+    planScheduled: (date: string) => `Plan change scheduled for ${date}`,
+    scheduleCancelled: (date: string) => `Plan change for ${date} cancelled`,
     change: (field: string, from: string, to: string) => `${field}: ${from} → ${to}`,
     empty: 'none',
     statusFrom: (status: string, date: string) => `${status} from ${date}`,
@@ -447,6 +468,7 @@ export const strings = {
     totalsCurrency: 'Show totals in',
     totalsCurrencyHint:
       'The monthly total and analytics add everything up in this currency. Until you pick one, it follows the default currency.',
+    totalsRounding: 'Totals look like',
     favourites: 'Favourite currencies',
     noFavourites: 'No favourites yet.',
     addFavourite: 'Add favourite',
@@ -552,6 +574,12 @@ export const strings = {
     hours: (n: number) => (n === 1 ? 'hour' : 'hours'),
     done: 'Done',
     openTitle: 'Waiting for Done',
+    card: {
+      title: (card: string, expiry: string) =>
+        `${card} expires at the end of this month (${expiry})`,
+      body: (subscriptions: string[]) =>
+        `Still paid with it: ${subscriptions.join(', ')}. Move them to your new card in Settings.`,
+    },
     open: {
       charge: (amount: string, when: string) => `${amount} ${when}`,
       trial: (when: string) => `Trial ends ${when}`,
