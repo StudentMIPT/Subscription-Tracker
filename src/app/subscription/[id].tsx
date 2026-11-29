@@ -5,12 +5,18 @@ import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 
 import { EmptyState } from '@/components/empty-state';
 import { PaymentLog } from '@/components/payment-log';
 import { SubscriptionForm, initialFormValues } from '@/components/subscription-form';
-import { HistoryList, PlanHistory, TotalSpent } from '@/components/subscription-history';
+import {
+  HistoryList,
+  PlanHistory,
+  ScheduledPlanCard,
+  TotalSpent,
+} from '@/components/subscription-history';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { rememberPaymentMethod } from '@/db/payment-methods';
 import {
+  cancelScheduledPlan,
   deleteSubscription,
   setSubscriptionArchived,
   updateSubscription,
@@ -60,6 +66,12 @@ export default function EditSubscriptionScreen() {
     router.back();
   };
 
+  const openChangePlan = () =>
+    router.push({
+      pathname: '/subscription/change-plan',
+      params: { id: String(subscriptionId) },
+    });
+
   const confirmDelete = () => {
     // Alert has no buttons on web, so delete straight away there.
     if (Platform.OS === 'web') {
@@ -102,13 +114,15 @@ export default function EditSubscriptionScreen() {
       }}
       footer={
         <View style={styles.actions}>
+          {subscription.scheduledPlan && (
+            <ScheduledPlanCard
+              scheduled={subscription.scheduledPlan}
+              onEdit={openChangePlan}
+              onCancel={() => cancelScheduledPlan(db, subscriptionId)}
+            />
+          )}
           <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/subscription/change-plan',
-                params: { id: String(subscriptionId) },
-              })
-            }
+            onPress={openChangePlan}
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.action,

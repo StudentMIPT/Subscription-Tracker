@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SubscriptionIcon } from '@/components/subscription-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useFormatTotal } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import {
@@ -84,6 +85,9 @@ export function PaymentCalendar({
   const shown = calendarMonth(inputs, month, today, rates, currency, weekStart);
   const todayKey = toDateString(today);
   const money = (minor: number) => formatMoney(minor, currency);
+  const formatTotal = useFormatTotal();
+  /** The month's figures are totals: whole units unless Settings keeps cents. */
+  const total = (minor: number) => formatTotal(minor, currency);
   const original = amounts === 'original';
   /** What a day adds up to: per currency paid in, or in the totals currency. */
   const dayTotal = (day: CalendarDay) =>
@@ -114,11 +118,11 @@ export function PaymentCalendar({
   const monthLabel = month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const summary =
     shown.paidMinor > 0 && shown.dueMinor > 0
-      ? strings.calendar.paidAndDue(money(shown.paidMinor), money(shown.dueMinor))
+      ? strings.calendar.paidAndDue(total(shown.paidMinor), total(shown.dueMinor))
       : shown.paidMinor > 0
-        ? strings.calendar.paid(money(shown.paidMinor))
+        ? strings.calendar.paid(total(shown.paidMinor))
         : shown.dueMinor > 0
-          ? strings.calendar.due(money(shown.dueMinor))
+          ? strings.calendar.due(total(shown.dueMinor))
           : strings.calendar.nothing;
 
   const selectedDay = selected

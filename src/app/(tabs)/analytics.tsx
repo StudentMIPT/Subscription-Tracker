@@ -25,6 +25,7 @@ import {
   useLedgerInputs,
   usePaymentMethods,
   useRateHistory,
+  useFormatTotal,
   useRates,
   useTotalsCurrency,
 } from '@/hooks/use-subscriptions';
@@ -54,7 +55,7 @@ import { inCurrency } from '@/lib/currency';
 import { buildLedger, type Charge } from '@/lib/ledger';
 import { missingRateDates } from '@/lib/live-rates';
 import { makeConverter } from '@/lib/rate-history';
-import { formatMoney, monthlyTotalMinor, toDateString } from '@/lib/subscription';
+import { monthlyTotalMinor, toDateString } from '@/lib/subscription';
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   const theme = useTheme();
@@ -84,6 +85,7 @@ export default function AnalyticsScreen() {
   const history = useRateHistory();
   const currency = useTotalsCurrency();
   const settings = useAppSettings();
+  const formatTotal = useFormatTotal();
   const paymentMethods = usePaymentMethods();
   const countries = new Map(paymentMethods.map((m) => [m.name, m.country]));
   const countryOf = (method: string) => countries.get(method) ?? '';
@@ -172,7 +174,7 @@ export default function AnalyticsScreen() {
     return <EmptyState title={strings.analytics.title} message={strings.analytics.emptyMessage} />;
   }
 
-  const money = (minor: number) => formatMoney(minor, currency);
+  const money = (minor: number) => formatTotal(minor, currency);
   const palette = SeriesColors[scheme];
   const change =
     summary.previous12Minor === null

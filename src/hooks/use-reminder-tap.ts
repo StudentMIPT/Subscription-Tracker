@@ -17,6 +17,17 @@ export function reminderSubscriptionId(
   return typeof id === 'number' && Number.isInteger(id) ? id : null;
 }
 
+/** The card a tapped expiry reminder is about, or null for any other response. */
+export function cardReminderMethod(
+  response: Notifications.NotificationResponse | null | undefined,
+): string | null {
+  if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+    return null;
+  }
+  const method = response.notification.request.content.data?.cardExpiry;
+  return typeof method === 'string' ? method : null;
+}
+
 /** The charge whose Done button was tapped, or null for any other response. */
 export function doneReminderKey(
   response: Notifications.NotificationResponse | null | undefined,
@@ -36,7 +47,8 @@ export function useReminderTap() {
   useEffect(() => {
     const done = doneReminderKey(response);
     const id = reminderSubscriptionId(response);
-    if (done === null && id === null) return;
+    const card = cardReminderMethod(response);
+    if (done === null && id === null && card === null) return;
     // Forget the tap, so the same reminder isn't handled again on the next launch.
     Notifications.clearLastNotificationResponse();
     if (done !== null) {
@@ -44,6 +56,8 @@ export function useReminderTap() {
       markReminderDone(db, done).catch((error) => console.warn('Could not save Done', error));
       return;
     }
-    router.push({ pathname: '/subscription/[id]', params: { id: String(id) } });
+    // A card reminder opens Settings, where the card and "Move subscriptions" are.
+    if (card !== null) router.navigate('/settings');
+    else router.push({ pathname: '/subscription/[id]', params: { id: String(id) } });
   }, [response, db]);
 }

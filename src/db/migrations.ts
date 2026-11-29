@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-export const DATABASE_VERSION = 16;
+export const DATABASE_VERSION = 17;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -259,6 +259,15 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       `ALTER TABLE subscriptions ADD COLUMN reminder_note TEXT NOT NULL DEFAULT ''`,
     );
     version = 16;
+  }
+
+  if (version === 16) {
+    // A plan change saved ahead of its date, as JSON, or empty. And a card's expiry, `YYYY-MM`.
+    await db.execAsync(`
+      ALTER TABLE subscriptions ADD COLUMN scheduled_plan TEXT NOT NULL DEFAULT '';
+      ALTER TABLE payment_methods ADD COLUMN expires TEXT NOT NULL DEFAULT '';
+    `);
+    version = 17;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

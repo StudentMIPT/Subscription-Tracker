@@ -3,10 +3,14 @@ import { Platform } from 'react-native';
 
 import { strings } from '@/i18n/en';
 import { formatDate } from '@/lib/locale';
+import { formatExpiry, type PaymentMethod } from '@/lib/payment-methods';
 import {
   DONE_ACTION,
+  MAX_REMINDERS,
+  planCardReminders,
   planReminders,
   UNTIL_DONE_CATEGORY,
+  type CardReminder,
   type Reminder,
   type ReminderSettings,
 } from '@/lib/reminders';
@@ -59,7 +63,7 @@ async function ensurePermission(): Promise<boolean> {
 }
 
 function content(reminder: Reminder, sub: Subscription): Notifications.NotificationContentInput {
-  const amount = formatMoney(sub.amountMinor, sub.currency);
+  const amount = formatMoney(reminder.amountMinor, reminder.currency);
   const price = sub.variableAmount ? strings.payments.approx(amount) : amount;
   const date = formatDate(reminder.chargeDate, { month: 'short', day: true });
   const text = reminder.kind === 'trial' ? strings.reminders.trial : strings.reminders.charge;
@@ -70,6 +74,14 @@ function content(reminder: Reminder, sub: Subscription): Notifications.Notificat
     // Repeats of one charge stack as one notification.
     threadIdentifier: reminder.key,
     ...(reminder.untilDone ? { categoryIdentifier: UNTIL_DONE_CATEGORY } : {}),
+  };
+}
+
+function cardContent(reminder: CardReminder): Notifications.NotificationContentInput {
+  return {
+    title: strings.reminders.card.title(reminder.method, formatExpiry(reminder.expires)),
+    body: strings.reminders.card.body(reminder.subscriptions),
+    data: { cardExpiry: reminder.method },
   };
 }
 
@@ -104,12 +116,30 @@ export async function tidyShownReminders(done: ReadonlySet<string>): Promise<voi
   await Promise.all(remove.map((id) => Notifications.dismissNotificationAsync(id)));
 }
 
-async function replaceAll(subs: Subscription[], settings: ReminderSettings, done: Set<string>) {
+async function replaceAll(
+  subs: Subscription[],
+  methods: PaymentMethod[],
+  settings: ReminderSettings,
+  done: Set<string>,
+) {
   await Notifications.cancelAllScheduledNotificationsAsync();
   await tidyShownReminders(done);
-  const reminders = planReminders(subs, new Date(), settings, done);
+  const now = new Date();
+  // Card reminders are few and months apart; they take their places first.
+  const cards = planCardReminders(methods, subs, now, settings).slice(0, MAX_REMINDERS);
+  const reminders = planReminders(subs, now, settings, done).slice(0, MAX_REMINDERS - cards.length);
   // Ask for permission only once there is something to remind about.
-  if (reminders.length === 0 || !(await ensurePermission())) return;
+  if (reminders.length + cards.length === 0 || !(await ensurePermission())) return;
+  for (const card of cards) {
+    await Notifications.scheduleNotificationAsync({
+      content: cardContent(card),
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: card.fireAt,
+        channelId: ANDROID_CHANNEL_ID,
+      },
+    });
+  }
   if (reminders.some((r) => r.untilDone)) await ensureCategory();
   const byId = new Map(subs.map((sub) => [sub.id, sub]));
   for (const reminder of reminders) {
@@ -134,11 +164,12 @@ let queue: Promise<void> = Promise.resolve();
  */
 export function syncReminders(
   subs: Subscription[],
+  methods: PaymentMethod[],
   settings: ReminderSettings,
   done: string[] = [],
 ): Promise<void> {
   queue = queue
-    .then(() => replaceAll(subs, settings, new Set(done)))
+    .then(() => replaceAll(subs, methods, settings, new Set(done)))
     .catch((error) => console.warn('Could not schedule reminders', error));
   return queue;
 }

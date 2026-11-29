@@ -11,6 +11,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     reminderDays: null,
     reminderStyle: null,
     reminderNote: '',
+    scheduledPlan: null,
     variableAmount: false,
     amountMinor: 1000,
     currency: 'EUR',
@@ -235,5 +236,38 @@ describe('dueWithinMinor', () => {
       statusSince: '2026-11-20',
     });
     expect(dueWithinMinor([leaving], today, 30)).toBe(700);
+  });
+});
+
+describe('scheduled plan change', () => {
+  it('charges the current plan until the change and the new plan from its date', () => {
+    const charges = subscriptionCharges(
+      {
+        subscription: sub({
+          nextChargeDate: '2026-10-15',
+          startDate: '2026-09-15',
+          scheduledPlan: {
+            plan: 'Premium',
+            amountMinor: 1500,
+            currency: 'EUR',
+            billingCount: 1,
+            billingUnit: 'month',
+            paymentMethod: 'Mastercard',
+            startsOn: '2026-12-01',
+          },
+        }),
+        pastPlans: [],
+        payments: [],
+      },
+      today,
+      new Date(2027, 1, 1),
+    );
+    expect(charges.map((c) => [c.date, c.amountMinor, c.paymentMethod])).toEqual([
+      ['2026-09-15', 1000, 'Visa'],
+      ['2026-10-15', 1000, 'Visa'],
+      ['2026-11-15', 1000, 'Visa'],
+      ['2026-12-01', 1500, 'Mastercard'],
+      ['2027-01-01', 1500, 'Mastercard'],
+    ]);
   });
 });

@@ -42,7 +42,9 @@ export type HistoryEvent =
   | { kind: 'archived' }
   | { kind: 'unarchived' }
   | { kind: 'edited'; changes: FieldChange[] }
-  | { kind: 'planChanged'; date: string; from: NewPlan; to: NewPlan };
+  | { kind: 'planChanged'; date: string; from: NewPlan; to: NewPlan }
+  | { kind: 'planScheduled'; date: string; from: NewPlan; to: NewPlan }
+  | { kind: 'scheduleCancelled'; date: string };
 
 export type HistoryEntry = { id: number; at: string; event: HistoryEvent };
 
@@ -141,6 +143,19 @@ export function describeEvent(event: HistoryEvent): { title: string; lines: stri
           ),
         ],
       };
+    case 'planScheduled':
+      return {
+        title: strings.history.planScheduled(formatDay(event.date)),
+        lines: [
+          strings.history.change(
+            strings.history.fields.plan,
+            describePlan(event.from),
+            describePlan(event.to),
+          ),
+        ],
+      };
+    case 'scheduleCancelled':
+      return { title: strings.history.scheduleCancelled(formatDay(event.date)), lines: [] };
     case 'edited':
       return {
         title: strings.history.edited,

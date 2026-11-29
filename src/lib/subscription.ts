@@ -72,10 +72,27 @@ export type Subscription = {
   reminderNote: string;
   /** Bills like electricity that differ every time: `amountMinor` is then the estimate. */
   variableAmount: boolean;
+  /** A plan or price change saved ahead of its date, or null. It takes over on its `startsOn`. */
+  scheduledPlan: ScheduledPlan | null;
   archived: boolean;
 };
 
-export type SubscriptionInput = Omit<Subscription, 'id' | 'archived' | 'planSince'>;
+/** A Change plan dated in the future: the plan and price that start on `startsOn`. */
+export type ScheduledPlan = {
+  plan: string;
+  amountMinor: number;
+  currency: string;
+  billingCount: number;
+  billingUnit: BillingUnit;
+  paymentMethod: string;
+  /** `YYYY-MM-DD`, after today when saved: the first charge on the new plan. */
+  startsOn: string;
+};
+
+export type SubscriptionInput = Omit<
+  Subscription,
+  'id' | 'archived' | 'planSince' | 'scheduledPlan'
+>;
 
 /** Paused and cancelled stop payments; a future `statusSince` means not yet. */
 export function stopsPaying(status: SubscriptionStatus): boolean {
@@ -214,13 +231,26 @@ export function monthlyCostMinor(
   }
 }
 
-export function formatMoney(amountMinor: number, currency: string): string {
+/**
+ * "$9.99". With `whole`, rounded to whole units ("$14,913"), for totals where cents are noise;
+ * single prices keep their cents.
+ */
+export function formatMoney(
+  amountMinor: number,
+  currency: string,
+  { whole = false }: { whole?: boolean } = {},
+): string {
+  const amount = whole ? Math.round(amountMinor / 100) : amountMinor / 100;
   try {
     return localizeNumber(
-      new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amountMinor / 100),
+      new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency,
+        ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+      }).format(amount),
     );
   } catch {
-    return localizeNumber(`${(amountMinor / 100).toFixed(2)} ${currency}`);
+    return localizeNumber(`${amount.toFixed(whole ? 0 : 2)} ${currency}`);
   }
 }
 
@@ -416,4 +446,69 @@ export function formatIcon(colors: IconColors): string {
 /** The colours to draw: the chosen ones, or the automatic background with a white letter. */
 export function iconColors(name: string, icon: string): IconColors {
   return parseIcon(icon) ?? { background: iconColor(name), letter: '#FFFFFF' };
+}
+
+/**
+ * The subscription as it will be once its scheduled plan has started, with the plan it replaces
+ * as a past plan ending that day. Null when nothing is scheduled. Used to work out charges and
+ * reminders ahead before the change is saved for real on its day.
+ */
+export function afterScheduledPlan(
+  sub: Subscription,
+): { subscription: Subscription; replaced: PastPlan } | null {
+  const next = sub.scheduledPlan;
+  if (!next || !parseDateString(next.startsOn)) return null;
+  return {
+    subscription: {
+      ...sub,
+      plan: next.plan,
+      amountMinor: next.amountMinor,
+      currency: next.currency,
+      billingCount: next.billingCount,
+      billingUnit: next.billingUnit,
+      paymentMethod: next.paymentMethod,
+      nextChargeDate: next.startsOn,
+      planSince: next.startsOn,
+      scheduledPlan: null,
+    },
+    replaced: {
+      plan: sub.plan,
+      amountMinor: sub.amountMinor,
+      currency: sub.currency,
+      paymentMethod: sub.paymentMethod,
+      billingCount: sub.billingCount,
+      billingUnit: sub.billingUnit,
+      nextChargeDate: sub.nextChargeDate,
+      startsOn: sub.planSince,
+      endsOn: next.startsOn,
+    },
+  };
+}
+
+/** Parses a stored scheduled plan, or null when there is none or it can't be read. */
+export function parseScheduledPlan(text: string | null | undefined): ScheduledPlan | null {
+  if (!text) return null;
+  try {
+    const value = JSON.parse(text) as Partial<ScheduledPlan>;
+    if (
+      typeof value.startsOn !== 'string' ||
+      !parseDateString(value.startsOn) ||
+      typeof value.amountMinor !== 'number' ||
+      typeof value.currency !== 'string' ||
+      typeof value.billingCount !== 'number' ||
+      !BILLING_UNITS.includes(value.billingUnit as BillingUnit)
+    )
+      return null;
+    return {
+      plan: typeof value.plan === 'string' ? value.plan : '',
+      amountMinor: value.amountMinor,
+      currency: value.currency,
+      billingCount: value.billingCount,
+      billingUnit: value.billingUnit as BillingUnit,
+      paymentMethod: typeof value.paymentMethod === 'string' ? value.paymentMethod : '',
+      startsOn: value.startsOn,
+    };
+  } catch {
+    return null;
+  }
 }

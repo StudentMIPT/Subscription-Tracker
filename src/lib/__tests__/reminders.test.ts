@@ -3,11 +3,13 @@ import {
   MAX_REMINDERS,
   MAX_REPEATS_PER_CHARGE,
   openReminders,
+  planCardReminders,
   pruneDone,
   REMINDER_OFF,
   planReminders,
   remindersFor,
 } from '@/lib/reminders';
+import type { PaymentMethod } from '@/lib/payment-methods';
 import type { Subscription } from '@/lib/subscription';
 
 function sub(overrides: Partial<Subscription>): Subscription {
@@ -19,6 +21,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     reminderDays: null,
     reminderStyle: null,
     reminderNote: '',
+    scheduledPlan: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
@@ -68,6 +71,8 @@ describe('remindersFor', () => {
         daysBefore: 1,
         untilDone: false,
         key: '1:2026-10-25',
+        amountMinor: 1299,
+        currency: 'USD',
       },
     ]);
   });
@@ -225,5 +230,73 @@ describe('reminders that wait for Done', () => {
       '2:2026-10-16',
       '3:2026-11-01',
     ]);
+  });
+});
+
+describe('scheduled plan change', () => {
+  it('reminds of charges after the change with its dates and price', () => {
+    const reminders = remindersFor(
+      sub({
+        scheduledPlan: {
+          plan: 'Premium',
+          amountMinor: 2299,
+          currency: 'USD',
+          billingCount: 1,
+          billingUnit: 'month',
+          paymentMethod: '',
+          startsOn: '2026-11-05',
+        },
+      }),
+      now,
+    );
+    expect(reminders.map((r) => [r.chargeDate, r.amountMinor])).toEqual([
+      [new Date(2026, 9, 20), 1299],
+      [new Date(2026, 10, 5), 2299],
+      [new Date(2026, 11, 5), 2299],
+    ]);
+  });
+});
+
+describe('planCardReminders', () => {
+  const card: PaymentMethod = {
+    id: 1,
+    name: 'Visa',
+    type: 'card',
+    bank: '',
+    country: '',
+    last4: '4242',
+    expires: '2026-12',
+    active: true,
+  };
+
+  it('reminds on the 1st of the expiry month, listing what still pays with the card', () => {
+    const reminders = planCardReminders(
+      [card, { ...card, id: 2, name: 'Old', expires: '2026-10' }],
+      [
+        sub({ id: 1, name: 'Spotify', paymentMethod: 'Visa' }),
+        sub({ id: 2, name: 'Netflix', paymentMethod: 'Visa' }),
+        sub({ id: 3, name: 'Gone', paymentMethod: 'Visa', archived: true }),
+        sub({ id: 4, name: 'Old one', paymentMethod: 'Old' }),
+      ],
+      now,
+    );
+    expect(reminders).toEqual([
+      {
+        method: 'Visa',
+        expires: '2026-12',
+        fireAt: new Date(2026, 11, 1, 9, 0),
+        subscriptions: ['Netflix', 'Spotify'],
+      },
+    ]);
+  });
+
+  it('stays quiet for a card nothing pays with, or with reminders off', () => {
+    expect(planCardReminders([card], [sub({ paymentMethod: 'Other' })], now)).toEqual([]);
+    expect(
+      planCardReminders([card], [sub({ paymentMethod: 'Visa' })], now, {
+        ...DEFAULT_REMINDER_SETTINGS,
+        enabled: false,
+      }),
+    ).toEqual([]);
   });
 });

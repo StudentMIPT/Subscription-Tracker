@@ -19,6 +19,7 @@ import {
   useAppSettings,
   useLedgerInputs,
   useRates,
+  useFormatTotal,
   useSubscriptions,
   useTotalsCurrency,
 } from '@/hooks/use-subscriptions';
@@ -69,6 +70,7 @@ export default function SubscriptionsScreen() {
   const subscriptions = useSubscriptions();
   const rates = useRates();
   const totalsCurrency = useTotalsCurrency();
+  const formatTotal = useFormatTotal();
   const [showArchived, setShowArchived] = useState(false);
   // Filters and order are kept for next time too; the search text is not.
   const [filterChoice, setFilterChoice] = useState<ListFilter | null>(null);
@@ -136,7 +138,8 @@ export default function SubscriptionsScreen() {
     : showArchived
       ? archived
       : [];
-  const money = (minor: number) => formatMoney(minor, totalsCurrency);
+  // Totals in whole units unless Settings keeps cents; a row's own converted price keeps them.
+  const money = (minor: number) => formatTotal(minor, totalsCurrency);
   const converted = inCurrency(current, rates, totalsCurrency);
 
   // Every subscription's amount in the totals currency, so rows compare and sort by cost.
@@ -154,7 +157,7 @@ export default function SubscriptionsScreen() {
       subscription: sub,
       converted:
         showConverted && sub.currency !== totalsCurrency && amount !== undefined
-          ? strings.list.converted(money(amount))
+          ? strings.list.converted(formatMoney(amount, totalsCurrency))
           : null,
     };
   };

@@ -10,12 +10,13 @@ type Row = {
   bank: string;
   country: string;
   last4: string;
+  expires: string;
   active: number;
 };
 
 export async function listPaymentMethods(db: SQLiteDatabase): Promise<PaymentMethod[]> {
   const rows = await db.getAllAsync<Row>(
-    `SELECT id, name, type, bank, country, last4, active FROM payment_methods
+    `SELECT id, name, type, bank, country, last4, expires, active FROM payment_methods
      ORDER BY active DESC, sort_order, name`,
   );
   return rows.map((row) => ({ ...row, active: row.active === 1 }));
@@ -39,12 +40,13 @@ export async function savePaymentMethod(
     input.bank.trim(),
     input.country.trim(),
     input.last4.trim(),
+    input.expires,
     input.active ? 1 : 0,
   ];
   if (id === undefined) {
     await db.runAsync(
-      `INSERT INTO payment_methods (name, type, bank, country, last4, active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM payment_methods))`,
+      `INSERT INTO payment_methods (name, type, bank, country, last4, expires, active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM payment_methods))`,
       values,
     );
   } else {
@@ -55,7 +57,7 @@ export async function savePaymentMethod(
     await db.withTransactionAsync(async () => {
       await db.runAsync(
         `UPDATE payment_methods SET name = ?, type = ?, bank = ?, country = ?, last4 = ?,
-          active = ? WHERE id = ?`,
+          expires = ?, active = ? WHERE id = ?`,
         [...values, id],
       );
       // Subscriptions and past plans store the name, so a rename carries over to them.

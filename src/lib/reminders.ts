@@ -1,8 +1,11 @@
 /** Which reminders to schedule, as pure data. Scheduling itself lives in `src/notifications/`. */
+import { expiryReminderTime, type PaymentMethod } from '@/lib/payment-methods';
 import {
   addInterval,
+  afterScheduledPlan,
   daysBetween,
   paidUntil,
+  parseDateString,
   statusOn,
   toDateString,
   upcomingChargeDate,
@@ -85,6 +88,9 @@ export type Reminder = {
   untilDone: boolean;
   /** Names the charge: notifications with the same key stack as one, and Done is saved by it. */
   key: string;
+  /** What the charge costs: the current plan's price, or a scheduled plan's from its date. */
+  amountMinor: number;
+  currency: string;
 };
 
 /** A charge whose reminder is waiting for Done. */
@@ -171,7 +177,13 @@ function fireTimes(
   return kept;
 }
 
-type Charge = { kind: 'charge' | 'trial'; chargeDate: Date; days: number[] };
+type Charge = {
+  kind: 'charge' | 'trial';
+  chargeDate: Date;
+  days: number[];
+  amountMinor: number;
+  currency: string;
+};
 
 /** The upcoming charges a subscription reminds about, or none, as of `now`. */
 function chargesFor(
@@ -189,17 +201,36 @@ function chargesFor(
   const anchor = upcomingChargeDate(sub, now);
   if (!anchor) return [];
 
+  const price = { amountMinor: sub.amountMinor, currency: sub.currency };
   if (status === 'trial') {
     // The stored date is when the trial ends and the first payment happens.
-    return [{ kind: 'trial', chargeDate: anchor, days: [own ?? settings.trialDays] }];
+    return [{ kind: 'trial', chargeDate: anchor, days: [own ?? settings.trialDays], ...price }];
   }
   const days = own == null ? chargeReminderDays(settings) : [own];
+  // From a scheduled plan's date on, charges follow that plan's dates and price.
+  const scheduled = afterScheduledPlan(sub);
+  const switchOn = scheduled ? parseDateString(scheduled.replaced.endsOn) : null;
   const charges: Charge[] = [];
   // Step from the anchor each time so a charge on the 31st stays on the 31st.
   for (let i = 0; i <= count; i += 1) {
     const chargeDate = addInterval(anchor, i * sub.billingCount, sub.billingUnit);
-    if (stop && chargeDate >= stop) break;
-    charges.push({ kind: 'charge', chargeDate, days });
+    if ((stop && chargeDate >= stop) || (switchOn && chargeDate >= switchOn)) break;
+    charges.push({ kind: 'charge', chargeDate, days, ...price });
+  }
+  if (scheduled && switchOn) {
+    const next = scheduled.subscription;
+    const first = upcomingChargeDate(next, switchOn > now ? switchOn : now);
+    for (let i = 0; first && charges.length <= count; i += 1) {
+      const chargeDate = addInterval(first, i * next.billingCount, next.billingUnit);
+      if (stop && chargeDate >= stop) break;
+      charges.push({
+        kind: 'charge',
+        chargeDate,
+        days,
+        amountMinor: next.amountMinor,
+        currency: next.currency,
+      });
+    }
   }
   return charges;
 }
@@ -239,6 +270,8 @@ export function remindersFor(
         daysBefore: Math.max(0, daysBetween(fireAt, charge.chargeDate)),
         untilDone,
         key,
+        amountMinor: charge.amountMinor,
+        currency: charge.currency,
       });
   }
   return reminders;
@@ -285,4 +318,50 @@ export function openReminders(
     }
   }
   return open.sort((a, b) => a.chargeDate.getTime() - b.chargeDate.getTime());
+}
+
+/** A card that expires soon, with the subscriptions that still pay with it. */
+export type CardReminder = {
+  method: string;
+  /** The card's expiry month, `YYYY-MM`. */
+  expires: string;
+  fireAt: Date;
+  /** Names of the subscriptions on the card, A to Z. */
+  subscriptions: string[];
+};
+
+/**
+ * One reminder per active card with an expiry date and subscriptions still paid with it, at the
+ * reminder time on the 1st of its expiry month. None once that time has passed, or with
+ * reminders off.
+ */
+export function planCardReminders(
+  methods: PaymentMethod[],
+  subs: Subscription[],
+  now: Date,
+  settings: ReminderSettings = DEFAULT_REMINDER_SETTINGS,
+): CardReminder[] {
+  if (!settings.enabled) return [];
+  const reminders: CardReminder[] = [];
+  for (const method of methods) {
+    if (!method.active || method.type !== 'card' || !method.expires) continue;
+    const fireAt = expiryReminderTime(method.expires, settings.hour, settings.minute);
+    if (!fireAt || fireAt <= now) continue;
+    const names = subs
+      .filter((sub) => {
+        if (sub.archived || sub.paymentMethod !== method.name) return false;
+        const status = statusOn(sub, fireAt);
+        return status === 'active' || status === 'trial';
+      })
+      .map((sub) => sub.name)
+      .sort((a, b) => a.localeCompare(b));
+    if (names.length > 0)
+      reminders.push({
+        method: method.name,
+        expires: method.expires,
+        fireAt,
+        subscriptions: names,
+      });
+  }
+  return reminders.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
 }

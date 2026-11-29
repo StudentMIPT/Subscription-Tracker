@@ -6,6 +6,7 @@
 import type { Payment } from '@/lib/payments';
 import {
   addInterval,
+  afterScheduledPlan,
   paidUntil,
   parseDateString,
   toDateString,
@@ -71,10 +72,14 @@ export type LedgerInput = {
  * get none after `today`.
  */
 export function subscriptionCharges(
-  { subscription: sub, pastPlans, payments }: LedgerInput,
+  { subscription: stored, pastPlans: storedPast, payments }: LedgerInput,
   today: Date,
   until: Date,
 ): Charge[] {
+  // A plan change scheduled ahead counts from its date, as if it were already saved.
+  const scheduled = afterScheduledPlan(stored);
+  const sub = scheduled?.subscription ?? stored;
+  const pastPlans = scheduled ? [scheduled.replaced, ...storedPast] : storedPast;
   const start = parseDateString(sub.startDate) ?? parseDateString(sub.nextChargeDate);
   if (!start) return [];
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
@@ -129,7 +134,11 @@ export function subscriptionCharges(
       );
     }
     // Ahead of today the usual amount (the estimate) stands in for bills not logged yet.
-    add(sub, tomorrow, end);
+    if (scheduled) {
+      const switchOn = parseDateString(scheduled.replaced.endsOn)!;
+      add(scheduled.replaced, tomorrow, switchOn);
+      add(sub, switchOn > tomorrow ? switchOn : tomorrow, end);
+    } else add(sub, tomorrow, end);
   } else {
     for (const past of pastPlans) {
       const ends = parseDateString(past.endsOn);

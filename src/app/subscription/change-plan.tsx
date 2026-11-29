@@ -12,11 +12,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { rememberPaymentMethod } from '@/db/payment-methods';
-import { changePlan } from '@/db/subscriptions';
+import { changePlan, schedulePlanChange } from '@/db/subscriptions';
 import { useFormOptions, useSubscription } from '@/hooks/use-subscriptions';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import { describePlan } from '@/lib/history';
+import { describePlan, formatDay } from '@/lib/history';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
@@ -56,16 +56,17 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
   const db = useSQLiteContext();
   const theme = useTheme();
   const { favouriteCurrencies, currenciesInUse, hasRate, paymentMethods } = useFormOptions();
-  const [plan, setPlan] = useState(subscription.plan);
-  const [price, setPrice] = useState(formatAmountInput(subscription.amountMinor));
-  const [currency, setCurrency] = useState(subscription.currency);
-  const [preset, setPreset] = useState(
-    presetFor(subscription.billingCount, subscription.billingUnit),
-  );
-  const [customCount, setCustomCount] = useState(String(subscription.billingCount));
-  const [customUnit, setCustomUnit] = useState<BillingUnit>(subscription.billingUnit);
-  const [paymentMethod, setPaymentMethod] = useState(subscription.paymentMethod);
-  const [startsOn, setStartsOn] = useState(toDateString(new Date()));
+  // A change already scheduled opens for editing; otherwise start from the current plan.
+  const scheduled = subscription.scheduledPlan;
+  const start = scheduled ?? subscription;
+  const [plan, setPlan] = useState(start.plan);
+  const [price, setPrice] = useState(formatAmountInput(start.amountMinor));
+  const [currency, setCurrency] = useState(start.currency);
+  const [preset, setPreset] = useState(presetFor(start.billingCount, start.billingUnit));
+  const [customCount, setCustomCount] = useState(String(start.billingCount));
+  const [customUnit, setCustomUnit] = useState<BillingUnit>(start.billingUnit);
+  const [paymentMethod, setPaymentMethod] = useState(start.paymentMethod);
+  const [startsOn, setStartsOn] = useState(scheduled?.startsOn ?? toDateString(new Date()));
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
@@ -80,9 +81,8 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
     if (!/^\d+$/.test(String(count)) || count < 1 || count > 999) {
       next.count = strings.form.errors.count;
     }
-    const start = parseDateString(startsOn);
-    if (!start) next.date = strings.form.errors.date;
-    else if (startsOn > toDateString(new Date())) next.date = strings.changePlan.futureDate;
+    const startDate = parseDateString(startsOn);
+    if (!startDate) next.date = strings.form.errors.date;
     else if (subscription.planSince && startsOn <= subscription.planSince) {
       next.date = strings.changePlan.beforeCurrent;
     }
@@ -91,12 +91,18 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
 
     setSaving(true);
     try {
-      await changePlan(
-        db,
-        subscription.id,
-        { plan, amountMinor, currency, billingCount: count, billingUnit: unit, paymentMethod },
-        startsOn,
-      );
+      const next = {
+        plan,
+        amountMinor,
+        currency,
+        billingCount: count,
+        billingUnit: unit,
+        paymentMethod,
+      };
+      // A later date is saved as scheduled and takes over on its day; today or earlier is made now.
+      if (startsOn > toDateString(new Date()))
+        await schedulePlanChange(db, subscription.id, next, startsOn);
+      else await changePlan(db, subscription.id, next, startsOn);
       await rememberPaymentMethod(db, paymentMethod);
       router.back();
     } finally {
@@ -134,6 +140,11 @@ function ChangePlanForm({ subscription }: { subscription: Subscription }) {
         <ThemedText themeColor="textSecondary">
           {strings.changePlan.intro(subscription.name, describePlan(subscription))}
         </ThemedText>
+        {scheduled && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {strings.changePlan.editingScheduled(formatDay(scheduled.startsOn))}
+          </ThemedText>
+        )}
 
         <Field label={strings.changePlan.newPlan}>
           <Input

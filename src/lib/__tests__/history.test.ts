@@ -9,6 +9,7 @@ const before: Subscription = {
   reminderDays: null,
   reminderStyle: null,
   reminderNote: '',
+  scheduledPlan: null,
   variableAmount: false,
   amountMinor: 2000,
   currency: 'USD',
