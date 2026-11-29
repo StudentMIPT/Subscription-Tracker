@@ -4,6 +4,7 @@
  */
 import type { GroupBy, TotalsPeriod } from '@/lib/analytics';
 import type { TimeAxis } from '@/lib/charts';
+import { formatTime } from '@/lib/locale';
 import type { PaymentMethodType } from '@/lib/payment-methods';
 import type { BillingPreset, BillingUnit, SubscriptionStatus } from '@/lib/subscription';
 
@@ -30,6 +31,22 @@ export const strings = {
     clearFilters: 'Clear',
     noMatches: 'Nothing matches. Try another word or clear the filters.',
     views: { list: 'List', calendar: 'Calendar' },
+    orderLabel: 'Order',
+    orders: {
+      next: 'Next charge',
+      cost: 'Monthly cost',
+      name: 'Name',
+      category: 'By category',
+    },
+    noCategory: 'No category',
+    sectionTotal: (amount: string) => `${amount} per month`,
+    /** A row's amount in the totals currency, under the amount it is paid in. */
+    converted: (amount: string) => `≈ ${amount}`,
+    settingsTitle: 'Subscriptions list',
+    settingsHint:
+      'Rows paid in another currency can also show the amount in your totals currency, so they compare at a glance.',
+    rowAmountBoth: (currency: string) => `Also in ${currency}`,
+    rowAmountPaid: 'As paid only',
   },
   calendar: {
     previousMonth: 'Previous month',
@@ -117,6 +134,7 @@ export const strings = {
     reminderDefault: 'As in Settings',
     reminderOff: 'Off',
     reminderCustom: 'Custom days',
+    reminderStyleDefault: 'Style as in Settings',
     notesPlaceholder: 'Shared with family, promo price until March…',
     archive: 'Archive',
     unarchive: 'Move back to list',
@@ -514,19 +532,34 @@ export const strings = {
   reminders: {
     channelName: 'Reminders',
     title: 'Reminders',
-    hint: 'Notifications before a subscription renews or a free trial ends. Each subscription can override the days in its own Reminder field.',
+    hint: 'Notifications before a subscription renews or a free trial ends. A charge can have up to three, like a week before and the day before. A subscription with its own days in its Reminder field gets one, and each subscription can pick its own style.',
     on: 'On',
     off: 'Off',
     chargeDays: 'Before a charge',
     trialDays: 'Before a trial ends',
     timeLabel: 'Time',
+    addExtra: 'Add another reminder',
+    styleLabel: 'Style',
+    styles: { once: 'Once', untilDone: 'Until done' },
+    styleHint: {
+      once: 'One notification at each reminder time.',
+      untilDone:
+        'Comes again until you tap Done, on the notification or on the Subscriptions tab. Repeats stack into one notification and stop after the payment day.',
+    },
+    repeatLabel: 'Repeat every',
+    hours: (n: number) => (n === 1 ? 'hour' : 'hours'),
+    done: 'Done',
+    openTitle: 'Waiting for Done',
+    open: {
+      charge: (amount: string, when: string) => `${amount} ${when}`,
+      trial: (when: string) => `Trial ends ${when}`,
+    },
+    remove: 'Remove',
+    extraLabel: (n: number) => `Reminder ${n} before a charge`,
+    removeExtra: (n: number) => `Remove reminder ${n}`,
     daysBefore: (n: number) =>
       n === 0 ? 'days before (same day)' : n === 1 ? 'day before' : 'days before',
-    time: (hour: number, minute: number) =>
-      new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
+    time: (hour: number, minute: number) => formatTime(hour, minute),
     charge: {
       title: (name: string, days: number) =>
         days === 0

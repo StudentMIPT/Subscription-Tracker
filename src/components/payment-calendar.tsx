@@ -19,6 +19,7 @@ import { currencySymbol, formatWithSymbol, type Rates } from '@/lib/currency';
 import type { CalendarAmounts } from '@/db/settings';
 import type { LedgerInput } from '@/lib/ledger';
 import { formatMoney, parseDateString, toDateString } from '@/lib/subscription';
+import { formatDate } from '@/lib/locale';
 
 type PaymentCalendarProps = {
   /** The subscriptions to show, with their past plans and logged bills. */
@@ -54,9 +55,7 @@ function weekdayName(index: number, width: 'narrow' | 'short'): string {
 
 function dayTitle(date: string): string {
   const parsed = parseDateString(date);
-  return parsed
-    ? parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-    : date;
+  return parsed ? formatDate(parsed, { weekday: 'short', month: 'short', day: true }) : date;
 }
 
 /**

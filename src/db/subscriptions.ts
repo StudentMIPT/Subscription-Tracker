@@ -38,12 +38,13 @@ type SubscriptionRow = {
   plan_since: string;
   notes: string;
   reminder_days: number | null;
+  reminder_style: string | null;
   variable_amount: number;
   archived: number;
 };
 
 const COLUMNS = `id, name, icon, plan, amount_minor, currency, billing_count, billing_unit, next_charge_date, start_date,
-  category, subcategory, payment_method, status, status_since, plan_since, notes, reminder_days, variable_amount, archived`;
+  category, subcategory, payment_method, status, status_since, plan_since, notes, reminder_days, reminder_style, variable_amount, archived`;
 
 function fromRow(row: SubscriptionRow): Subscription {
   return {
@@ -65,6 +66,10 @@ function fromRow(row: SubscriptionRow): Subscription {
     planSince: row.plan_since,
     notes: row.notes,
     reminderDays: row.reminder_days,
+    reminderStyle:
+      row.reminder_style === 'once' || row.reminder_style === 'untilDone'
+        ? row.reminder_style
+        : null,
     variableAmount: row.variable_amount === 1,
     archived: row.archived === 1,
   };
@@ -89,6 +94,7 @@ function toParams(input: SubscriptionInput) {
     input.icon,
     input.reminderDays,
     input.variableAmount ? 1 : 0,
+    input.reminderStyle,
   ];
 }
 
@@ -115,8 +121,8 @@ export async function createSubscription(
   const result = await db.runAsync(
     `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
       next_charge_date, category, payment_method, status, notes, plan, start_date, status_since,
-      subcategory, icon, reminder_days, variable_amount)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      subcategory, icon, reminder_days, variable_amount, reminder_style)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toParams(input),
   );
   await addEvent(db, result.lastInsertRowId, { kind: 'created' });
@@ -134,7 +140,7 @@ export async function updateSubscription(
     `UPDATE subscriptions SET name = ?, amount_minor = ?, currency = ?, billing_count = ?,
       billing_unit = ?, next_charge_date = ?, category = ?, payment_method = ?, status = ?,
       notes = ?, plan = ?, start_date = ?, status_since = ?, subcategory = ?, icon = ?,
-      reminder_days = ?, variable_amount = ?, updated_at = datetime('now')
+      reminder_days = ?, variable_amount = ?, reminder_style = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [...toParams(input), id],
   );
@@ -329,8 +335,8 @@ export async function importSubscriptions(
       await db.runAsync(
         `INSERT INTO subscriptions (name, amount_minor, currency, billing_count, billing_unit,
           next_charge_date, category, payment_method, status, notes, plan, start_date,
-          status_since, subcategory, icon, reminder_days, variable_amount, archived)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          status_since, subcategory, icon, reminder_days, variable_amount, reminder_style, archived)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...toParams(item), item.archived ? 1 : 0],
       );
     }

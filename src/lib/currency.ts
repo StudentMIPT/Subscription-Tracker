@@ -1,6 +1,7 @@
 /** Currency names, picker ordering and conversion into the base currency. No React or database code here. */
 import { BASE_CURRENCY, CURRENCIES, DEFAULT_RATES } from '@/constants/currency';
 import { CURRENCY_NAMES } from '@/constants/currency-names';
+import { localizeNumber } from '@/lib/locale';
 import type { Subscription } from '@/lib/subscription';
 
 /** Units of each currency per 1 unit of the base currency (USD). */
@@ -191,10 +192,12 @@ function fractionDigits(currency: string): number {
 /** The amount with the currency's sign in front, like ₾55.00 or ₽3,490.00; else CHF 12.00. */
 export function formatWithSymbol(amountMinor: number, currency: string): string {
   const digits = fractionDigits(currency);
-  const number = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amountMinor / 100);
+  const number = localizeNumber(
+    new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(amountMinor / 100),
+  );
   const symbol = currencySymbol(currency);
   if (symbol) return `${amountMinor < 0 ? '-' : ''}${symbol}${number.replace('-', '')}`;
   return `${currency} ${number}`;

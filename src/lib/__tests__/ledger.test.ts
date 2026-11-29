@@ -9,6 +9,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     plan: '',
     icon: '',
     reminderDays: null,
+    reminderStyle: null,
     variableAmount: false,
     amountMinor: 1000,
     currency: 'EUR',

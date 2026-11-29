@@ -1,4 +1,5 @@
 /** Domain types and pure helpers for subscriptions. No React or database code here. */
+import { formatPrefs, localizeNumber } from '@/lib/locale';
 
 export type BillingUnit = 'day' | 'week' | 'month' | 'year';
 
@@ -65,6 +66,8 @@ export type Subscription = {
    * -1 (`REMINDER_OFF`) turns reminders off for this subscription.
    */
   reminderDays: number | null;
+  /** Once, or again until Done, overriding Settings; `null` uses Settings. */
+  reminderStyle: 'once' | 'untilDone' | null;
   /** Bills like electricity that differ every time: `amountMinor` is then the estimate. */
   variableAmount: boolean;
   archived: boolean;
@@ -211,11 +214,11 @@ export function monthlyCostMinor(
 
 export function formatMoney(amountMinor: number, currency: string): string {
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-      amountMinor / 100,
+    return localizeNumber(
+      new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amountMinor / 100),
     );
   } catch {
-    return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+    return localizeNumber(`${(amountMinor / 100).toFixed(2)} ${currency}`);
   }
 }
 
@@ -226,29 +229,12 @@ export function parseAmount(text: string): number | null {
   return Math.round(Number(normalized) * 100);
 }
 
+/** The amount for a text field, with the phone's decimal separator: 9.99 or 9,99. */
 export function formatAmountInput(amountMinor: number): string {
-  return (amountMinor / 100).toFixed(2);
+  return (amountMinor / 100).toFixed(2).replace('.', formatPrefs().decimal);
 }
 
-// ---------- List ordering ----------
-
-const STATUS_ORDER: Record<SubscriptionStatus, number> = {
-  trial: 0,
-  active: 0,
-  paused: 1,
-  cancelled: 2,
-};
-
-/** Trial and active first by next charge, then paused, then cancelled; ties by name. */
-export function sortForList(subs: Subscription[], today: Date): Subscription[] {
-  const key = (s: Subscription) => upcomingChargeDate(s, today)?.getTime() ?? Infinity;
-  return [...subs].sort(
-    (a, b) =>
-      STATUS_ORDER[statusOn(a, today)] - STATUS_ORDER[statusOn(b, today)] ||
-      key(a) - key(b) ||
-      a.name.localeCompare(b.name),
-  );
-}
+// ---------- Totals ----------
 
 /** Sum of monthly costs of subscriptions that are being paid for right now. */
 export function monthlyTotalMinor(subs: Subscription[], today = new Date()): number {

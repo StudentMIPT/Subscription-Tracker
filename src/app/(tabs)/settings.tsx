@@ -50,6 +50,8 @@ const CALENDAR_AMOUNTS: CalendarAmounts[] = ['original', 'converted'];
 /** How many unreadable rows the import summary lists before "and N more". */
 const MAX_LISTED_ERRORS = 5;
 
+const ROW_AMOUNTS = ['both', 'paid'] as const;
+
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   const theme = useTheme();
   return (
@@ -340,6 +342,21 @@ export default function SettingsScreen() {
 
           <Section title={strings.settings.currencies} hint={strings.settings.currenciesHint}>
             {appSettings && <CurrencySettings settings={appSettings} />}
+          </Section>
+
+          <Section title={strings.list.settingsTitle} hint={strings.list.settingsHint}>
+            {appSettings && (
+              <ChoiceChips
+                options={ROW_AMOUNTS}
+                value={appSettings.rowConverted ? 'both' : 'paid'}
+                onChange={(value) => setAppSetting(db, 'rowConverted', value === 'both')}
+                label={(option) =>
+                  option === 'paid'
+                    ? strings.list.rowAmountPaid
+                    : strings.list.rowAmountBoth(totalsCurrency)
+                }
+              />
+            )}
           </Section>
 
           <Section title={strings.calendar.settingsTitle} hint={strings.calendar.settingsHint}>

@@ -6,7 +6,6 @@ import { REMINDER_OFF } from '@/lib/reminders';
 import {
   BILLING_UNITS,
   STATUSES,
-  formatAmountInput,
   parseAmount,
   parseDateString,
   type BillingUnit,
@@ -32,6 +31,7 @@ export const CSV_COLUMNS = [
   'status_since',
   'notes',
   'reminder_days',
+  'reminder_style',
   'variable_amount',
   'archived',
 ] as const;
@@ -51,13 +51,24 @@ function parseReminderDays(text: string): number | null {
   return /^\d{1,3}$/.test(value) ? Number(value) : null;
 }
 
+/** "once", "until done", or empty (or anything else) for the Settings default. */
+function parseReminderStyle(text: string): 'once' | 'untilDone' | null {
+  const value = text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, '');
+  if (value === 'once') return 'once';
+  return value === 'untildone' ? 'untilDone' : null;
+}
+
 export function subscriptionsToCsv(subs: Subscription[]): string {
   const rows = subs.map((s) => {
     const values: Record<Column, string> = {
       name: s.name,
       icon: s.icon,
       plan: s.plan,
-      price: formatAmountInput(s.amountMinor),
+      // Always a point, whatever the phone's format, so the file reads the same everywhere.
+      price: (s.amountMinor / 100).toFixed(2),
       currency: s.currency,
       billing_count: String(s.billingCount),
       billing_unit: s.billingUnit,
@@ -75,6 +86,8 @@ export function subscriptionsToCsv(subs: Subscription[]): string {
           : s.reminderDays === REMINDER_OFF
             ? 'off'
             : String(s.reminderDays),
+      reminder_style:
+        s.reminderStyle === 'untilDone' ? 'until done' : s.reminderStyle === 'once' ? 'once' : '',
       variable_amount: s.variableAmount ? 'yes' : 'no',
       archived: s.archived ? 'yes' : 'no',
     };
@@ -162,6 +175,7 @@ export function subscriptionsFromCsv(text: string, defaultCategory: string): Imp
       statusSince,
       notes: get('notes'),
       reminderDays: parseReminderDays(get('reminder_days')),
+      reminderStyle: parseReminderStyle(get('reminder_style')),
       variableAmount: ['yes', 'true', '1'].includes(get('variable_amount').toLowerCase()),
       archived,
     });

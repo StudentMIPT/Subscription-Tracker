@@ -3,8 +3,10 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { BASE_CURRENCY } from '@/constants/currency';
 import { notifyChanged } from '@/db/changes';
 import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
+import { LIST_ORDERS, NO_FILTER, type ListFilter, type ListOrder } from '@/lib/list-filter';
 import { normalizeCharts, type ChartDef } from '@/lib/charts';
-import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
+import { DEFAULT_REMINDER_SETTINGS, pruneDone, type ReminderSettings } from '@/lib/reminders';
+import { STATUSES } from '@/lib/subscription';
 
 /**
  * Screen-wide Analytics choices: the When paid / Spread toggle and the Filter. The other fields
@@ -70,6 +72,14 @@ export type AppSettings = {
   subscriptionsView: SubscriptionsView;
   /** How the payment calendar shows each payment's amount. */
   calendarAmounts: CalendarAmounts;
+  /** The Subscriptions list's last order. */
+  listOrder: ListOrder;
+  /** The Subscriptions list's last status and category filters (the search text is not kept). */
+  listFilter: ListFilter;
+  /** Rows in another currency also show the amount in the totals currency. */
+  rowConverted: boolean;
+  /** Charges whose reminder you marked Done, by reminder key (`id:YYYY-MM-DD`). */
+  remindersDone: string[];
 };
 
 const DEFAULTS: AppSettings = {
@@ -82,6 +92,10 @@ const DEFAULTS: AppSettings = {
   analyticsCharts: null,
   subscriptionsView: 'list',
   calendarAmounts: 'original',
+  listOrder: 'next',
+  listFilter: NO_FILTER,
+  rowConverted: true,
+  remindersDone: [],
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
@@ -94,6 +108,10 @@ const KEYS: Record<keyof AppSettings, string> = {
   analyticsCharts: 'analytics_charts',
   subscriptionsView: 'subscriptions_view',
   calendarAmounts: 'calendar_amounts',
+  listOrder: 'list_order',
+  listFilter: 'list_filter',
+  rowConverted: 'row_converted',
+  remindersDone: 'reminders_done',
 };
 
 /**
@@ -135,6 +153,12 @@ export async function getAppSettings(
     analyticsCharts: normalizeCharts(read('analyticsCharts')),
     subscriptionsView: read('subscriptionsView') === 'calendar' ? 'calendar' : 'list',
     calendarAmounts: read('calendarAmounts') === 'converted' ? 'converted' : 'original',
+    listOrder: LIST_ORDERS.includes(read('listOrder')) ? read('listOrder') : 'next',
+    listFilter: normalizeListFilter(read('listFilter')),
+    rowConverted: read('rowConverted') !== false,
+    remindersDone: Array.isArray(read('remindersDone'))
+      ? read('remindersDone').filter((key) => typeof key === 'string')
+      : [],
   };
 }
 
@@ -150,4 +174,23 @@ export async function setAppSetting<K extends keyof AppSettings>(
     JSON.stringify(value),
   );
   notifyChanged('settings');
+}
+
+function normalizeListFilter(value: unknown): ListFilter {
+  if (!value || typeof value !== 'object') return NO_FILTER;
+  const { statuses, categories } = value as Partial<ListFilter>;
+  const strings = (list: unknown) =>
+    Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+  return {
+    query: '',
+    statuses: STATUSES.filter((status) => strings(statuses).includes(status)),
+    categories: strings(categories),
+  };
+}
+
+/** Stops the reminder for a charge: no more repeats, and it leaves the open list. */
+export async function markReminderDone(db: SQLiteDatabase, key: string): Promise<void> {
+  const { remindersDone } = await getAppSettings(db);
+  if (remindersDone.includes(key)) return;
+  await setAppSetting(db, 'remindersDone', [...pruneDone(remindersDone, new Date()), key]);
 }
