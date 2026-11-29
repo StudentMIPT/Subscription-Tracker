@@ -10,6 +10,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     plan: '',
     icon: '',
     reminderDays: null,
+    reminderStyle: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
@@ -62,6 +63,7 @@ describe('subscriptions CSV', () => {
         billingUnit: 'month',
         status: 'paused',
         paymentMethod: 'Mir •• 1234',
+        reminderStyle: 'untilDone',
         archived: true,
       }),
     ];
@@ -103,6 +105,7 @@ describe('subscriptions CSV', () => {
         statusSince: '',
         notes: '',
         reminderDays: null,
+        reminderStyle: null,
         variableAmount: false,
         archived: false,
       },

@@ -26,7 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { formatDay } from '@/lib/history';
 import { planPricesFor, type PriceLocation } from '@/lib/plan-prices';
-import { REMINDER_OFF } from '@/lib/reminders';
+import { REMINDER_OFF, type ReminderStyle } from '@/lib/reminders';
 import {
   BILLING_PRESETS,
   BILLING_UNITS,
@@ -50,6 +50,8 @@ const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'c
 
 /** The Reminder chips: follow Settings, off, or a custom number of days before. */
 const REMINDER_CHOICES = ['default', 'off', 'custom'];
+/** How a reminder comes: as in Settings, once, or again until Done. */
+const REMINDER_STYLE_CHOICES = ['default', 'once', 'untilDone'] as const;
 /** Days a custom reminder starts at. */
 const CUSTOM_REMINDER_DAYS = 3;
 
@@ -93,6 +95,8 @@ type FormValues = {
   notes: string;
   /** `null` follows Settings; `REMINDER_OFF` turns reminders off. */
   reminderDays: number | null;
+  /** `null` follows Settings. */
+  reminderStyle: ReminderStyle | null;
   /** The amount differs every bill; the price is then the usual amount. */
   variableAmount: boolean;
 };
@@ -120,6 +124,7 @@ export function initialFormValues(
       paymentMethod: '',
       notes: '',
       reminderDays: null,
+      reminderStyle: null,
       variableAmount: false,
     };
   }
@@ -142,6 +147,7 @@ export function initialFormValues(
     paymentMethod: input.paymentMethod,
     notes: input.notes,
     reminderDays: input.reminderDays,
+    reminderStyle: input.reminderStyle,
     variableAmount: input.variableAmount,
   };
 }
@@ -207,6 +213,7 @@ export function validateForm(
       statusSince: stopsPaying(values.status) ? values.statusSince : '',
       notes: values.notes,
       reminderDays: values.reminderDays,
+      reminderStyle: values.reminderStyle,
       variableAmount: values.variableAmount,
     },
   };
@@ -573,6 +580,18 @@ export function SubscriptionForm({
               value={values.reminderDays}
               onChange={(days) => set('reminderDays', days)}
               accessibilityLabel={strings.form.reminder}
+            />
+          )}
+          {values.reminderDays !== REMINDER_OFF && (
+            <ChoiceChips
+              options={REMINDER_STYLE_CHOICES}
+              value={values.reminderStyle ?? 'default'}
+              onChange={(choice) => set('reminderStyle', choice === 'default' ? null : choice)}
+              label={(choice) =>
+                choice === 'default'
+                  ? strings.form.reminderStyleDefault
+                  : strings.reminders.styles[choice]
+              }
             />
           )}
         </Field>

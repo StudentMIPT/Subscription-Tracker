@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChoiceChips } from '@/components/choice-chips';
 import { EmptyState } from '@/components/empty-state';
 import { ListFilterBar } from '@/components/list-filter-bar';
+import { OpenReminders } from '@/components/open-reminders';
 import { SelectField } from '@/components/select-field';
 import { PaymentCalendar } from '@/components/payment-calendar';
 import { SubscriptionRow } from '@/components/subscription-row';
@@ -26,6 +27,7 @@ import { useToday } from '@/hooks/use-today';
 import { strings } from '@/i18n/en';
 import { inCurrency } from '@/lib/currency';
 import { dueWithinMinor } from '@/lib/ledger';
+import { DEFAULT_REMINDER_SETTINGS, openReminders } from '@/lib/reminders';
 import {
   FILTERS_FROM,
   filterOptions,
@@ -180,6 +182,16 @@ export default function SubscriptionsScreen() {
   }
   const shownCount = shownCurrent.length + shownArchived.length;
 
+  // Reminders that wait for Done, as of this moment rather than the start of today.
+  const waiting = settings
+    ? openReminders(
+        current,
+        new Date(),
+        settings.reminders ?? DEFAULT_REMINDER_SETTINGS,
+        new Set(settings.remindersDone),
+      )
+    : [];
+
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
@@ -198,6 +210,12 @@ export default function SubscriptionsScreen() {
           )}
         </ThemedText>
       </View>
+      <OpenReminders
+        reminders={waiting}
+        subscriptions={current}
+        today={today}
+        onOpen={(id) => router.push({ pathname: '/subscription/[id]', params: { id: String(id) } })}
+      />
       <ChoiceChips
         options={VIEWS}
         value={view}

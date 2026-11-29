@@ -26,6 +26,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     plan: '',
     icon: '',
     reminderDays: null,
+    reminderStyle: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',

@@ -5,7 +5,7 @@ import { STARTER_CATEGORIES } from '@/lib/subscription';
 
 export const DATABASE_NAME = 'subscriptions.db';
 
-export const DATABASE_VERSION = 14;
+export const DATABASE_VERSION = 15;
 
 /** Runs before the app renders (SQLiteProvider `onInit`). Add new steps below, never edit old ones. */
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -245,6 +245,12 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       );
     `);
     version = 14;
+  }
+
+  if (version === 14) {
+    // How this subscription reminds: NULL follows Settings, 'once' or 'untilDone'.
+    await db.execAsync(`ALTER TABLE subscriptions ADD COLUMN reminder_style TEXT`);
+    version = 15;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

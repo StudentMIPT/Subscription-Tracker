@@ -10,7 +10,13 @@ import { Spacing } from '@/constants/theme';
 import { setAppSetting } from '@/db/settings';
 import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
-import { MAX_EXTRA_REMINDERS, type ReminderSettings as Settings } from '@/lib/reminders';
+import {
+  MAX_EXTRA_REMINDERS,
+  MAX_REPEAT_HOURS,
+  MIN_REPEAT_HOURS,
+  REMINDER_STYLES,
+  type ReminderSettings as Settings,
+} from '@/lib/reminders';
 
 /** Reminders on or off, days before a charge or trial end, and time of day, for the Settings tab. */
 export function ReminderSettings({ settings }: { settings: Settings }) {
@@ -83,6 +89,29 @@ export function ReminderSettings({ settings }: { settings: Settings }) {
               accessibilityLabel={strings.reminders.trialDays}
             />
           </Group>
+          <Group label={strings.reminders.styleLabel}>
+            <ChoiceChips
+              options={REMINDER_STYLES}
+              value={settings.style}
+              onChange={(style) => save({ style })}
+              label={(style) => strings.reminders.styles[style]}
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              {strings.reminders.styleHint[settings.style]}
+            </ThemedText>
+          </Group>
+          {settings.style === 'untilDone' && (
+            <Group label={strings.reminders.repeatLabel}>
+              <DaysInput
+                value={settings.repeatHours}
+                onChange={(repeatHours) => save({ repeatHours })}
+                min={MIN_REPEAT_HOURS}
+                max={MAX_REPEAT_HOURS}
+                unit={strings.reminders.hours}
+                accessibilityLabel={strings.reminders.repeatLabel}
+              />
+            </Group>
+          )}
           <Group label={strings.reminders.timeLabel}>
             <TimeField
               value={{ hour: settings.hour, minute: settings.minute }}

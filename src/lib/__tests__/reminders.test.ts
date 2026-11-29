@@ -1,6 +1,9 @@
 import {
   DEFAULT_REMINDER_SETTINGS,
   MAX_REMINDERS,
+  MAX_REPEATS_PER_CHARGE,
+  openReminders,
+  pruneDone,
   REMINDER_OFF,
   planReminders,
   remindersFor,
@@ -14,6 +17,7 @@ function sub(overrides: Partial<Subscription>): Subscription {
     plan: '',
     icon: '',
     reminderDays: null,
+    reminderStyle: null,
     variableAmount: false,
     amountMinor: 1299,
     currency: 'USD',
@@ -61,6 +65,8 @@ describe('remindersFor', () => {
         fireAt: new Date(2026, 9, 24, 9),
         chargeDate: new Date(2026, 9, 25),
         daysBefore: 1,
+        untilDone: false,
+        key: '1:2026-10-25',
       },
     ]);
   });
@@ -143,5 +149,80 @@ describe('planReminders', () => {
     expect(plan).toHaveLength(MAX_REMINDERS);
     const times = plan.map((r) => r.fireAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+});
+
+describe('reminders that wait for Done', () => {
+  const untilDone = { ...DEFAULT_REMINDER_SETTINGS, style: 'untilDone' as const, chargeDays: 1 };
+  const hours = (list: { fireAt: Date }[]) =>
+    list.map((r) => `${r.fireAt.getDate()} ${r.fireAt.getHours()}:00`);
+
+  it('repeats every 8 hours from the first reminder to the end of the charge day', () => {
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-10-20' }), now, untilDone, 1);
+    expect(hours(reminders)).toEqual(['19 9:00', '19 17:00', '20 1:00', '20 9:00', '20 17:00']);
+    expect(reminders.every((r) => r.untilDone && r.key === '1:2026-10-20')).toBe(true);
+    expect(reminders.map((r) => r.daysBefore)).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  it('keeps repeating after the first reminder has passed', () => {
+    const later = new Date(2026, 9, 19, 12, 0);
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-10-20' }), later, untilDone, 1);
+    expect(hours(reminders)).toEqual(['19 17:00', '20 1:00', '20 9:00', '20 17:00']);
+  });
+
+  it('follows the hours set in Settings', () => {
+    const settings = { ...untilDone, repeatHours: 12 };
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-10-20' }), now, settings, 1);
+    expect(hours(reminders)).toEqual(['19 9:00', '19 21:00', '20 9:00', '20 21:00']);
+  });
+
+  it('stops once the charge is marked Done, but not the next charge', () => {
+    const done = new Set(['1:2026-10-20']);
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-10-20' }), now, untilDone, 2, done);
+    const keys = new Set(reminders.map((r) => r.key));
+    expect(keys.has('1:2026-10-20')).toBe(false);
+    expect(keys.has('1:2026-11-20')).toBe(true);
+  });
+
+  it('caps the repeats scheduled for one charge', () => {
+    const settings = { ...untilDone, chargeDays: 30 };
+    const reminders = remindersFor(sub({ nextChargeDate: '2026-11-20' }), now, settings, 1);
+    expect(reminders).toHaveLength(MAX_REPEATS_PER_CHARGE);
+  });
+
+  it('lets a subscription choose its own style over Settings', () => {
+    const once = remindersFor(
+      sub({ nextChargeDate: '2026-10-20', reminderStyle: 'once' }),
+      now,
+      untilDone,
+      1,
+    );
+    expect(once).toHaveLength(1);
+    const repeat = remindersFor(
+      sub({ nextChargeDate: '2026-10-20', reminderStyle: 'untilDone' }),
+      now,
+      { ...DEFAULT_REMINDER_SETTINGS, chargeDays: 1 },
+      1,
+    );
+    expect(repeat.length).toBeGreaterThan(1);
+  });
+
+  it('lists charges whose reminder has started and is not Done', () => {
+    const subs = [
+      sub({ id: 1, nextChargeDate: '2026-10-17' }),
+      sub({ id: 2, nextChargeDate: '2026-10-25' }),
+      sub({ id: 3, nextChargeDate: '2026-10-17', reminderStyle: 'once' }),
+    ];
+    const open = openReminders(subs, now, untilDone);
+    expect(open.map((r) => r.key)).toEqual(['1:2026-10-17']);
+    expect(openReminders(subs, now, untilDone, new Set(['1:2026-10-17']))).toEqual([]);
+    expect(openReminders(subs, now, DEFAULT_REMINDER_SETTINGS)).toEqual([]);
+  });
+
+  it('forgets Done for charge days that have passed', () => {
+    expect(pruneDone(['1:2026-10-15', '2:2026-10-16', '3:2026-11-01'], now)).toEqual([
+      '2:2026-10-16',
+      '3:2026-11-01',
+    ]);
   });
 });

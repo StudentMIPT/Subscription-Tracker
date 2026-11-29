@@ -5,7 +5,7 @@ import { notifyChanged } from '@/db/changes';
 import type { AmountMode, ChargeFilter, GroupBy, TotalsPeriod } from '@/lib/analytics';
 import { LIST_ORDERS, NO_FILTER, type ListFilter, type ListOrder } from '@/lib/list-filter';
 import { normalizeCharts, type ChartDef } from '@/lib/charts';
-import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
+import { DEFAULT_REMINDER_SETTINGS, pruneDone, type ReminderSettings } from '@/lib/reminders';
 import { STATUSES } from '@/lib/subscription';
 
 /**
@@ -78,6 +78,8 @@ export type AppSettings = {
   listFilter: ListFilter;
   /** Rows in another currency also show the amount in the totals currency. */
   rowConverted: boolean;
+  /** Charges whose reminder you marked Done, by reminder key (`id:YYYY-MM-DD`). */
+  remindersDone: string[];
 };
 
 const DEFAULTS: AppSettings = {
@@ -93,6 +95,7 @@ const DEFAULTS: AppSettings = {
   listOrder: 'next',
   listFilter: NO_FILTER,
   rowConverted: true,
+  remindersDone: [],
 };
 
 const KEYS: Record<keyof AppSettings, string> = {
@@ -108,6 +111,7 @@ const KEYS: Record<keyof AppSettings, string> = {
   listOrder: 'list_order',
   listFilter: 'list_filter',
   rowConverted: 'row_converted',
+  remindersDone: 'reminders_done',
 };
 
 /**
@@ -152,6 +156,9 @@ export async function getAppSettings(
     listOrder: LIST_ORDERS.includes(read('listOrder')) ? read('listOrder') : 'next',
     listFilter: normalizeListFilter(read('listFilter')),
     rowConverted: read('rowConverted') !== false,
+    remindersDone: Array.isArray(read('remindersDone'))
+      ? read('remindersDone').filter((key) => typeof key === 'string')
+      : [],
   };
 }
 
@@ -179,4 +186,11 @@ function normalizeListFilter(value: unknown): ListFilter {
     statuses: STATUSES.filter((status) => strings(statuses).includes(status)),
     categories: strings(categories),
   };
+}
+
+/** Stops the reminder for a charge: no more repeats, and it leaves the open list. */
+export async function markReminderDone(db: SQLiteDatabase, key: string): Promise<void> {
+  const { remindersDone } = await getAppSettings(db);
+  if (remindersDone.includes(key)) return;
+  await setAppSetting(db, 'remindersDone', [...pruneDone(remindersDone, new Date()), key]);
 }

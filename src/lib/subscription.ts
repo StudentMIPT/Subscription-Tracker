@@ -66,6 +66,8 @@ export type Subscription = {
    * -1 (`REMINDER_OFF`) turns reminders off for this subscription.
    */
   reminderDays: number | null;
+  /** Once, or again until Done, overriding Settings; `null` uses Settings. */
+  reminderStyle: 'once' | 'untilDone' | null;
   /** Bills like electricity that differ every time: `amountMinor` is then the estimate. */
   variableAmount: boolean;
   archived: boolean;

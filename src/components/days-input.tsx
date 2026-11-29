@@ -7,15 +7,24 @@ import { useTheme } from '@/hooks/use-theme';
 import { strings } from '@/i18n/en';
 import { MAX_REMINDER_DAYS } from '@/lib/reminders';
 
-/** A whole number of days before a date, 0 to `MAX_REMINDER_DAYS`; other text is undone on blur. */
+/**
+ * A whole number of days before a date, 0 to `MAX_REMINDER_DAYS`; other text is undone on blur.
+ * `min`, `max` and `unit` make it a number of something else, like hours.
+ */
 export function DaysInput({
   value,
   onChange,
   accessibilityLabel,
+  min = 0,
+  max = MAX_REMINDER_DAYS,
+  unit = strings.reminders.daysBefore,
 }: {
   value: number;
   onChange: (days: number) => void;
   accessibilityLabel?: string;
+  min?: number;
+  max?: number;
+  unit?: (value: number) => string;
 }) {
   const theme = useTheme();
   const [text, setText] = useState(String(value));
@@ -23,7 +32,7 @@ export function DaysInput({
   function update(next: string) {
     setText(next);
     const days = Number(next);
-    if (/^\d{1,3}$/.test(next.trim()) && days <= MAX_REMINDER_DAYS) onChange(days);
+    if (/^\d{1,3}$/.test(next.trim()) && days >= min && days <= max) onChange(days);
   }
 
   return (
@@ -38,7 +47,7 @@ export function DaysInput({
         accessibilityLabel={accessibilityLabel}
         style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
       />
-      <ThemedText themeColor="textSecondary">{strings.reminders.daysBefore(value)}</ThemedText>
+      <ThemedText themeColor="textSecondary">{unit(value)}</ThemedText>
     </View>
   );
 }
