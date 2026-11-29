@@ -65,6 +65,11 @@ export function OpenReminders({ reminders, subscriptions, today, onOpen }: OpenR
                     ? strings.reminders.open.trial(due)
                     : strings.reminders.open.charge(price, due)}
                 </ThemedText>
+                {sub.reminderNote.trim() !== '' && (
+                  <ThemedText type="small" numberOfLines={2}>
+                    {sub.reminderNote.trim()}
+                  </ThemedText>
+                )}
               </View>
             </Pressable>
             <Pressable

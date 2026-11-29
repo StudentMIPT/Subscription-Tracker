@@ -50,6 +50,8 @@ const PRESETS: BillingPreset[] = ['weekly', 'monthly', 'quarterly', 'yearly', 'c
 
 /** The Reminder chips: follow Settings, off, or a custom number of days before. */
 const REMINDER_CHOICES = ['default', 'off', 'custom'];
+/** Notifications show a few lines, so the note is kept short. */
+const REMINDER_NOTE_MAX = 120;
 /** How a reminder comes: as in Settings, once, or again until Done. */
 const REMINDER_STYLE_CHOICES = ['default', 'once', 'untilDone'] as const;
 /** Days a custom reminder starts at. */
@@ -97,6 +99,7 @@ type FormValues = {
   reminderDays: number | null;
   /** `null` follows Settings. */
   reminderStyle: ReminderStyle | null;
+  reminderNote: string;
   /** The amount differs every bill; the price is then the usual amount. */
   variableAmount: boolean;
 };
@@ -125,6 +128,7 @@ export function initialFormValues(
       notes: '',
       reminderDays: null,
       reminderStyle: null,
+      reminderNote: '',
       variableAmount: false,
     };
   }
@@ -148,6 +152,7 @@ export function initialFormValues(
     notes: input.notes,
     reminderDays: input.reminderDays,
     reminderStyle: input.reminderStyle,
+    reminderNote: input.reminderNote,
     variableAmount: input.variableAmount,
   };
 }
@@ -214,6 +219,7 @@ export function validateForm(
       notes: values.notes,
       reminderDays: values.reminderDays,
       reminderStyle: values.reminderStyle,
+      reminderNote: values.reminderNote,
       variableAmount: values.variableAmount,
     },
   };
@@ -592,6 +598,16 @@ export function SubscriptionForm({
                   ? strings.form.reminderStyleDefault
                   : strings.reminders.styles[choice]
               }
+            />
+          )}
+          {values.reminderDays !== REMINDER_OFF && (
+            <Input
+              value={values.reminderNote}
+              onChangeText={(text) => set('reminderNote', text)}
+              placeholder={strings.form.reminderNotePlaceholder}
+              accessibilityLabel={strings.form.reminderNote}
+              maxLength={REMINDER_NOTE_MAX}
+              multiline
             />
           )}
         </Field>
